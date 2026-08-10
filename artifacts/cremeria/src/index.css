@@ -136,3 +136,58 @@
     @apply font-sans antialiased bg-background text-foreground;
   }
 }
+
+/* ── Print styles (used by Reports PDF export via window.print()) ──────────── */
+@media print {
+  /* Hide sidebar, top header, and interactive controls */
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+
+  /* Remove background color so ink is spared */
+  body,
+  main {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  /* Full width for main content when sidebar is hidden */
+  main {
+    width: 100% !important;
+  }
+
+  /* Show hidden print-only elements */
+  .print\:block {
+    display: block !important;
+  }
+
+  .print\:table {
+    display: table !important;
+  }
+
+  /* Prevent charts from being cut across pages */
+  .recharts-wrapper {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Clean table styling */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10pt;
+  }
+
+  th, td {
+    border-bottom: 1px solid #ccc;
+    padding: 4px 8px;
+  }
+
+  /* Remove button shadows / borders that look bad in print */
+  button,
+  [role="button"] {
+    box-shadow: none !important;
+  }
+}

@@ -1,18 +1,28 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useGetProducts, useCreateSale, SaleInputPaymentMethod, Product } from '@workspace/api-client-react';
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Search, ShoppingCart, Trash2, Plus, Minus, CreditCard, Banknote, Landmark, Receipt, PackageOpen } from 'lucide-react';
+import { Search, ShoppingCart, Trash2, Plus, Minus, CreditCard, Banknote, Landmark, PackageOpen, Printer } from 'lucide-react';
 import { formatCurrency } from '@/lib/format';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type CartItem = Product & {
   cartQuantity: number;
+};
+
+type CompletedSale = {
+  id: number;
+  date: string;
+  items: CartItem[];
+  subtotal: number;
+  tax: number;
+  total: number;
+  paymentMethod: SaleInputPaymentMethod;
+  amountPaid: number;
+  change: number;
 };
 
 export default function POS() {
@@ -22,7 +32,8 @@ export default function POS() {
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<SaleInputPaymentMethod>('efectivo');
   const [amountReceived, setAmountReceived] = useState<string>('');
-  
+  const [completedSale, setCompletedSale] = useState<CompletedSale | null>(null);
+
   const searchInputRef = useRef<HTMLInputElement>(null);
   const amountInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -39,12 +50,10 @@ export default function POS() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  // Focus search on mount
   useEffect(() => {
     searchInputRef.current?.focus();
   }, []);
 
-  // Focus amount input when payment opens
   useEffect(() => {
     if (isPaymentOpen) {
       setTimeout(() => amountInputRef.current?.focus(), 100);
@@ -55,15 +64,15 @@ export default function POS() {
     setCart(prev => {
       const existing = prev.find(item => item.id === product.id);
       if (existing) {
-        return prev.map(item => 
-          item.id === product.id 
+        return prev.map(item =>
+          item.id === product.id
             ? { ...item, cartQuantity: item.cartQuantity + 1 }
             : item
         );
       }
       return [...prev, { ...product, cartQuantity: 1 }];
     });
-    setSearch(''); // clear search after adding
+    setSearch('');
     searchInputRef.current?.focus();
   };
 
@@ -91,12 +100,9 @@ export default function POS() {
 
   const handleCheckout = () => {
     if (cart.length === 0) return;
-    
-    // Auto-fill amount received for non-cash methods if empty
     if (paymentMethod !== 'efectivo' && !amountReceived) {
       setAmountReceived(total.toString());
     }
-    
     setIsPaymentOpen(true);
   };
 
@@ -111,11 +117,19 @@ export default function POS() {
       return;
     }
 
+    const amountPaid = paymentMethod === 'efectivo' ? received : total;
+    const saleChange = paymentMethod === 'efectivo' ? Math.max(0, received - total) : 0;
+    const saleItems = [...cart];
+    const saleSubtotal = subtotal;
+    const saleTax = tax;
+    const saleTotal = total;
+    const saleMethod = paymentMethod;
+
     createSale.mutate({
       data: {
-        customerId: 1, // Default "Público en general" - assuming ID 1 exists, or backend handles it. In a real app we'd select this.
+        customerId: 1,
         paymentMethod,
-        amountPaid: paymentMethod === 'efectivo' ? received : total,
+        amountPaid,
         discount: 0,
         items: cart.map(item => ({
           productId: item.id,
@@ -126,15 +140,21 @@ export default function POS() {
       }
     }, {
       onSuccess: (sale) => {
-        toast({
-          title: "Venta completada",
-          description: `Venta #${sale.id} registrada correctamente.`,
+        setCompletedSale({
+          id: sale.id,
+          date: new Date().toLocaleString('es-MX'),
+          items: saleItems,
+          subtotal: saleSubtotal,
+          tax: saleTax,
+          total: saleTotal,
+          paymentMethod: saleMethod,
+          amountPaid,
+          change: saleChange,
         });
         setCart([]);
         setIsPaymentOpen(false);
         setAmountReceived('');
         setSearch('');
-        searchInputRef.current?.focus();
       },
       onError: () => {
         toast({
@@ -146,6 +166,106 @@ export default function POS() {
     });
   };
 
+  const handlePrint = () => {
+    if (!completedSale) return;
+
+    const fmt = (n: number) =>
+      new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(n);
+
+    // Build the receipt using DOM APIs so no user-controlled value is ever
+    // interpolated as raw HTML — only safe static strings go into markup.
+    const printWindow = window.open('', '_blank', 'width=400,height=700');
+    if (!printWindow) return;
+
+    const doc = printWindow.document;
+    doc.open();
+    // Write only the static shell — no dynamic content here
+    doc.write(`<!DOCTYPE html><html lang="es"><head>
+<meta charset="UTF-8">
+<title>Ticket</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Courier New',Courier,monospace;font-size:11pt;color:#000;background:#fff;width:80mm;padding:8mm}
+.c{text-align:center}.b{font-weight:bold}
+.d{border-top:1px dashed #000;margin:6px 0}
+.r{display:flex;justify-content:space-between;margin:2px 0}
+.sm{color:#555;font-size:9.5pt}.lg{font-size:13pt;margin-top:4px}
+.grn{color:#1a7a1a;font-weight:bold}
+</style></head><body id="r"></body></html>`);
+    doc.close();
+
+    const body = doc.getElementById('r')!;
+
+    const t = (text: string, cls = '') => {
+      const d = doc.createElement('div');
+      if (cls) d.className = cls;
+      d.textContent = text;
+      return d;
+    };
+    const divider = () => { const d = doc.createElement('div'); d.className = 'd'; return d; };
+    const row = (left: string, right: string, cls = '') => {
+      const d = doc.createElement('div');
+      d.className = `r${cls ? ' ' + cls : ''}`;
+      const l = doc.createElement('span'); l.textContent = left;
+      const r = doc.createElement('span'); r.textContent = right;
+      d.appendChild(l); d.appendChild(r);
+      return d;
+    };
+
+    body.appendChild(t('Cremería', 'c b'));
+    body.appendChild(t('Sistema de Punto de Venta', 'c sm'));
+    body.appendChild(t(completedSale.date, 'c'));
+    body.appendChild(t(`Ticket #${completedSale.id}`, 'c sm'));
+    body.appendChild(divider());
+
+    completedSale.items.forEach(item => {
+      const wrap = doc.createElement('div');
+      wrap.style.marginBottom = '4px';
+      const name = doc.createElement('div'); name.textContent = item.name;
+      const detail = doc.createElement('div');
+      detail.className = 'r sm';
+      const qty = doc.createElement('span');
+      qty.textContent = `${item.cartQuantity} × ${fmt(item.salePrice)}`;
+      const sub = doc.createElement('span');
+      sub.className = 'b';
+      sub.textContent = fmt(item.salePrice * item.cartQuantity);
+      detail.appendChild(qty); detail.appendChild(sub);
+      wrap.appendChild(name); wrap.appendChild(detail);
+      body.appendChild(wrap);
+    });
+
+    body.appendChild(divider());
+    body.appendChild(row('Subtotal', fmt(completedSale.subtotal)));
+    body.appendChild(row('IVA', fmt(completedSale.tax)));
+    body.appendChild(divider());
+    body.appendChild(row('TOTAL', fmt(completedSale.total), 'lg b'));
+    body.appendChild(divider());
+    body.appendChild(row(`Pago (${paymentMethodLabel[completedSale.paymentMethod]})`, fmt(completedSale.amountPaid)));
+    if (completedSale.change > 0) {
+      body.appendChild(row('Cambio', fmt(completedSale.change), 'grn'));
+    }
+    body.appendChild(divider());
+    body.appendChild(t('¡Gracias por su compra!', 'c sm'));
+
+    printWindow.focus();
+    setTimeout(() => {
+      printWindow.print();
+      printWindow.close();
+    }, 250);
+  };
+
+  const handleCloseReceipt = () => {
+    setCompletedSale(null);
+    searchInputRef.current?.focus();
+  };
+
+  const paymentMethodLabel: Record<SaleInputPaymentMethod, string> = {
+    efectivo: 'Efectivo',
+    tarjeta: 'Tarjeta',
+    transferencia: 'Transferencia',
+    mixto: 'Mixto',
+  };
+
   return (
     <div className="flex h-[calc(100vh-8rem)] gap-4 animate-in fade-in duration-300">
       {/* Left side: Products */}
@@ -153,9 +273,9 @@ export default function POS() {
         <div className="p-4 border-b">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-            <Input 
+            <Input
               ref={searchInputRef}
-              placeholder="Buscar por código de barras, SKU o nombre..." 
+              placeholder="Buscar por código de barras, SKU o nombre..."
               className="pl-10 h-12 text-lg"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -167,10 +287,10 @@ export default function POS() {
             />
           </div>
         </div>
-        
+
         <div className="flex-1 overflow-auto p-4">
           {isLoading && <div className="text-center py-10 text-muted-foreground">Buscando productos...</div>}
-          
+
           {!isLoading && products?.length === 0 && (
             <div className="text-center py-20 flex flex-col items-center">
               <PackageOpen className="h-12 w-12 text-muted-foreground mb-4 opacity-50" />
@@ -180,8 +300,8 @@ export default function POS() {
 
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {products?.map(product => (
-              <Card 
-                key={product.id} 
+              <Card
+                key={product.id}
                 className={`cursor-pointer transition-all hover:border-primary hover:shadow-md ${product.stock <= 0 ? 'opacity-50 grayscale' : ''}`}
                 onClick={() => product.stock > 0 && addToCart(product)}
               >
@@ -210,7 +330,7 @@ export default function POS() {
       <div className="w-[400px] flex flex-col bg-card rounded-lg border shadow-sm">
         <div className="p-4 border-b bg-muted/30">
           <h2 className="font-bold flex items-center text-lg">
-            <ShoppingCart className="mr-2 h-5 w-5" /> 
+            <ShoppingCart className="mr-2 h-5 w-5" />
             Ticket Actual
           </h2>
         </div>
@@ -236,9 +356,9 @@ export default function POS() {
                       <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQuantity(item.id, item.cartQuantity - 1)}>
                         <Minus className="h-3 w-3" />
                       </Button>
-                      <Input 
-                        className="w-16 h-7 text-center text-sm px-1" 
-                        value={item.cartQuantity} 
+                      <Input
+                        className="w-16 h-7 text-center text-sm px-1"
+                        value={item.cartQuantity}
                         onChange={(e) => {
                           const val = parseFloat(e.target.value);
                           if (!isNaN(val)) updateQuantity(item.id, val);
@@ -271,10 +391,10 @@ export default function POS() {
             <span>Total</span>
             <span className="text-primary">{formatCurrency(total)}</span>
           </div>
-          
-          <Button 
-            size="lg" 
-            className="w-full h-14 text-lg mt-2" 
+
+          <Button
+            size="lg"
+            className="w-full h-14 text-lg mt-2"
             disabled={cart.length === 0}
             onClick={handleCheckout}
           >
@@ -289,7 +409,7 @@ export default function POS() {
           <DialogHeader>
             <DialogTitle className="text-2xl">Confirmar Pago</DialogTitle>
           </DialogHeader>
-          
+
           <div className="space-y-6 py-4">
             <div className="text-center p-6 bg-primary/10 rounded-lg">
               <p className="text-sm font-medium text-primary mb-1">Total a cobrar</p>
@@ -300,7 +420,7 @@ export default function POS() {
               <div className="space-y-2">
                 <Label>Método de Pago</Label>
                 <div className="grid grid-cols-3 gap-2">
-                  <Button 
+                  <Button
                     type="button"
                     variant={paymentMethod === 'efectivo' ? 'default' : 'outline'}
                     className="flex-col h-20"
@@ -309,7 +429,7 @@ export default function POS() {
                     <Banknote className="h-6 w-6 mb-2" />
                     <span>Efectivo</span>
                   </Button>
-                  <Button 
+                  <Button
                     type="button"
                     variant={paymentMethod === 'tarjeta' ? 'default' : 'outline'}
                     className="flex-col h-20"
@@ -321,7 +441,7 @@ export default function POS() {
                     <CreditCard className="h-6 w-6 mb-2" />
                     <span>Tarjeta</span>
                   </Button>
-                  <Button 
+                  <Button
                     type="button"
                     variant={paymentMethod === 'transferencia' ? 'default' : 'outline'}
                     className="flex-col h-20"
@@ -339,9 +459,9 @@ export default function POS() {
               {paymentMethod === 'efectivo' && (
                 <div className="space-y-2">
                   <Label>Monto Recibido</Label>
-                  <Input 
+                  <Input
                     ref={amountInputRef}
-                    type="number" 
+                    type="number"
                     className="h-14 text-2xl text-center font-bold"
                     placeholder="0.00"
                     value={amountReceived}
@@ -350,12 +470,12 @@ export default function POS() {
                       if (e.key === 'Enter') confirmSale();
                     }}
                   />
-                  
+
                   <div className="grid grid-cols-4 gap-2 mt-2">
                     {[50, 100, 200, 500].map(amt => (
-                      <Button 
-                        key={amt} 
-                        type="button" 
+                      <Button
+                        key={amt}
+                        type="button"
                         variant="secondary"
                         onClick={() => setAmountReceived(amt.toString())}
                       >
@@ -377,14 +497,95 @@ export default function POS() {
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsPaymentOpen(false)}>Cancelar</Button>
-            <Button 
-              size="lg" 
+            <Button
+              size="lg"
               onClick={confirmSale}
               disabled={createSale.isPending}
             >
               {createSale.isPending ? 'Procesando...' : 'Completar Venta'}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Receipt Modal */}
+      <Dialog open={!!completedSale} onOpenChange={(open) => { if (!open) handleCloseReceipt(); }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-xl flex items-center gap-2">
+              ✓ Venta Completada
+            </DialogTitle>
+          </DialogHeader>
+
+          {completedSale && (
+            <>
+              {/* Receipt preview (visible on screen and in print) */}
+              <div id="receipt-print-area" className="border rounded-lg p-4 font-mono text-sm bg-white text-black space-y-3">
+                {/* Store header */}
+                <div className="text-center space-y-1">
+                  <p className="font-bold text-base">🧀 Cremería</p>
+                  <p className="text-xs text-gray-500">Sistema de Punto de Venta</p>
+                  <p className="text-xs">{completedSale.date}</p>
+                  <p className="text-xs">Ticket #{completedSale.id}</p>
+                </div>
+
+                <div className="border-t border-dashed pt-2" />
+
+                {/* Items */}
+                <div className="space-y-1">
+                  {completedSale.items.map(item => (
+                    <div key={item.id} className="flex justify-between text-xs gap-2">
+                      <span className="flex-1 truncate">{item.name}</span>
+                      <span className="shrink-0 text-gray-500">{item.cartQuantity} × {formatCurrency(item.salePrice)}</span>
+                      <span className="shrink-0 font-medium">{formatCurrency(item.salePrice * item.cartQuantity)}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="border-t border-dashed pt-2 space-y-1 text-xs">
+                  <div className="flex justify-between">
+                    <span>Subtotal</span>
+                    <span>{formatCurrency(completedSale.subtotal)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>IVA</span>
+                    <span>{formatCurrency(completedSale.tax)}</span>
+                  </div>
+                  <div className="flex justify-between font-bold text-sm pt-1 border-t border-dashed">
+                    <span>TOTAL</span>
+                    <span>{formatCurrency(completedSale.total)}</span>
+                  </div>
+                </div>
+
+                <div className="border-t border-dashed pt-2 text-xs space-y-1">
+                  <div className="flex justify-between">
+                    <span>Pago ({paymentMethodLabel[completedSale.paymentMethod]})</span>
+                    <span>{formatCurrency(completedSale.amountPaid)}</span>
+                  </div>
+                  {completedSale.change > 0 && (
+                    <div className="flex justify-between font-bold text-green-700">
+                      <span>Cambio</span>
+                      <span>{formatCurrency(completedSale.change)}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="border-t border-dashed pt-2 text-center text-xs text-gray-500">
+                  <p>¡Gracias por su compra!</p>
+                </div>
+              </div>
+
+              <DialogFooter className="flex gap-2 sm:gap-2">
+                <Button variant="outline" className="flex-1" onClick={handleCloseReceipt}>
+                  Nueva Venta
+                </Button>
+                <Button className="flex-1" onClick={handlePrint}>
+                  <Printer className="h-4 w-4 mr-2" />
+                  Imprimir Ticket
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </div>
