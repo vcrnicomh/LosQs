@@ -1,0 +1,1 @@
+- [Cremería API auth](cremeria-api-auth.md) — API uses session cookies, not bearer tokens; mobile app uses `credentials: 'include'` with React Native's native cookie jar.
