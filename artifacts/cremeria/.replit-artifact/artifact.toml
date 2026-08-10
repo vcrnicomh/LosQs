@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Sistema de Control para Cremería"
+description = "A complete dairy store (cremería) management system for small and medium businesses. Includes a POS terminal, inventory tracking with movement history, purchase and sales management with automatic stock updates, customer and supplier CRUD, cash register control (apertura/corte/cierre), expense tracking, financial reports, and role-based access for Admin, Encargado, and Cajero roles."
+version = "1.0.0"
+id = "artifacts/cremeria"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19809
+
+[services.development]
+run = "pnpm --filter @workspace/cremeria run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/cremeria", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/cremeria/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19809"
+BASE_PATH = "/"

@@ -1,0 +1,789 @@
+Claro. Te recomiendo usar un prompt bastante específico para que una IA de desarrollo genere **no solo la interfaz**, sino también la base de datos, lógica de negocio, autenticación y módulos de administración.
+
+Aquí tienes un prompt listo para copiar y pegar en una IA de programación:
+
+Actúa como un **arquitecto de software y desarrollador web senior especializado en PHP, MySQL, HTML5, CSS3, JavaScript y sistemas de administración para pequeños comercios**.
+
+Quiero desarrollar una **aplicación web completa para administrar una cremería**, orientada a una pequeña o mediana empresa.
+
+## 1. Tecnologías obligatorias
+
+Utiliza:
+
+* PHP 8.2 o superior.
+* MySQL 8.
+* HTML5.
+* CSS3.
+* JavaScript ES6+.
+* Bootstrap 5 para el diseño responsive.
+* AJAX/Fetch API cuando sea conveniente.
+* PDO para la conexión segura con MySQL.
+* Arquitectura MVC o una estructura modular claramente organizada.
+* Prepared Statements para evitar SQL Injection.
+* Password hashing con `password_hash()` y `password_verify()`.
+
+No utilices frameworks PHP pesados. El sistema debe poder ejecutarse fácilmente en un servidor con **Apache + PHP + MySQL**, por ejemplo XAMPP, Laragon o un hosting convencional.
+
+---
+
+# 2. Objetivo del sistema
+
+Crear un sistema web denominado:
+
+**"Sistema de Control para Cremería"**
+
+El sistema debe permitir controlar:
+
+* Productos.
+* Categorías.
+* Inventario.
+* Compras.
+* Ventas.
+* Clientes.
+* Proveedores.
+* Usuarios.
+* Gastos.
+* Caja.
+* Reportes.
+* Utilidades.
+* Movimientos de inventario.
+
+La interfaz debe ser sencilla para que pueda utilizarla una persona que no tenga conocimientos técnicos.
+
+---
+
+# 3. Panel principal / Dashboard
+
+Después de iniciar sesión, mostrar un Dashboard con tarjetas y gráficos.
+
+Mostrar:
+
+* Ventas del día.
+* Ventas del mes.
+* Compras del mes.
+* Ganancia estimada.
+* Productos con stock bajo.
+* Productos agotados.
+* Total de clientes.
+* Total de proveedores.
+* Dinero disponible en caja.
+
+Agregar gráficos:
+
+1. Ventas de los últimos 7 días.
+2. Productos más vendidos.
+3. Ventas por categoría.
+4. Utilidad mensual.
+
+Utilizar gráficos mediante una biblioteca JavaScript apropiada, por ejemplo Chart.js.
+
+---
+
+# 4. Productos
+
+Crear un módulo completo de productos.
+
+Cada producto debe tener:
+
+* ID.
+* Código/SKU.
+* Código de barras.
+* Nombre.
+* Descripción.
+* Categoría.
+* Marca.
+* Unidad de medida.
+* Precio de compra.
+* Precio de venta.
+* Stock actual.
+* Stock mínimo.
+* Stock máximo.
+* IVA.
+* Imagen.
+* Estado: activo/inactivo.
+* Fecha de creación.
+* Fecha de actualización.
+
+La unidad de medida debe permitir:
+
+* Pieza.
+* Kilogramo.
+* Gramo.
+* Litro.
+* Mililitro.
+* Caja.
+* Paquete.
+
+Esto es especialmente importante porque una cremería puede vender productos tanto por pieza como por peso.
+
+Ejemplos:
+
+* Queso Oaxaca — kilogramo.
+* Jamón — kilogramo.
+* Crema — litro.
+* Leche — pieza.
+* Yogur — pieza.
+* Mantequilla — pieza.
+* Queso panela — kilogramo.
+
+Permitir buscar productos por:
+
+* Nombre.
+* SKU.
+* Código de barras.
+* Categoría.
+
+---
+
+# 5. Categorías
+
+Crear CRUD completo para categorías.
+
+Ejemplos:
+
+* Lácteos.
+* Quesos.
+* Embutidos.
+* Crema.
+* Yogur.
+* Leche.
+* Mantequilla.
+* Bebidas.
+* Abarrotes.
+* Otros.
+
+Permitir:
+
+* Crear.
+* Editar.
+* Eliminar.
+* Activar/desactivar.
+* Buscar.
+
+---
+
+# 6. Inventario
+
+Crear un módulo de inventario.
+
+Debe registrar automáticamente todas las entradas y salidas.
+
+Tipos de movimiento:
+
+* Compra.
+* Venta.
+* Ajuste positivo.
+* Ajuste negativo.
+* Devolución de cliente.
+* Devolución a proveedor.
+* Merma.
+
+Cada movimiento debe registrar:
+
+* Producto.
+* Tipo de movimiento.
+* Cantidad.
+* Existencia anterior.
+* Existencia nueva.
+* Usuario.
+* Fecha.
+* Motivo.
+* Referencia.
+
+Mostrar alertas cuando:
+
+`stock_actual <= stock_minimo`
+
+Mostrar una pantalla:
+
+**"Productos con stock bajo"**
+
+y otra:
+
+**"Productos agotados"**.
+
+---
+
+# 7. Compras
+
+Crear módulo de compras.
+
+Permitir registrar:
+
+* Proveedor.
+* Fecha.
+* Número de factura.
+* Productos.
+* Cantidad.
+* Precio de compra.
+* Descuento.
+* IVA.
+* Total.
+
+Al guardar una compra:
+
+1. Registrar la compra.
+2. Registrar los detalles.
+3. Incrementar automáticamente el inventario.
+4. Registrar el movimiento de inventario.
+5. Actualizar el costo del producto cuando corresponda.
+
+Calcular automáticamente:
+
+* Subtotal.
+* Descuento.
+* IVA.
+* Total.
+
+---
+
+# 8. Ventas / Punto de Venta
+
+Crear un módulo POS sencillo y rápido.
+
+La pantalla debe permitir:
+
+* Buscar productos.
+* Buscar por código de barras.
+* Agregar productos al carrito.
+* Modificar cantidades.
+* Eliminar productos.
+* Aplicar descuentos.
+* Calcular subtotal.
+* Calcular IVA.
+* Calcular total.
+* Registrar pago.
+* Calcular cambio.
+
+Métodos de pago:
+
+* Efectivo.
+* Tarjeta.
+* Transferencia.
+* Mixto.
+
+Permitir ventas de productos por:
+
+* Pieza.
+* Peso.
+* Volumen.
+
+Ejemplo:
+
+El usuario debe poder vender:
+
+`0.750 kg de queso`
+
+y el sistema debe calcular automáticamente:
+
+`0.750 × precio_por_kg`
+
+Después de completar una venta:
+
+* Descontar productos del inventario.
+* Registrar movimiento de inventario.
+* Registrar venta.
+* Registrar detalles de venta.
+* Registrar método de pago.
+* Actualizar caja.
+
+Generar un ticket de venta imprimible.
+
+---
+
+# 9. Clientes
+
+Crear CRUD de clientes.
+
+Datos:
+
+* Nombre.
+* Teléfono.
+* Correo.
+* Dirección.
+* RFC.
+* Notas.
+* Estado.
+
+Permitir consultar:
+
+* Historial de compras.
+* Total comprado.
+* Última compra.
+
+También debe existir un cliente genérico:
+
+**"Público en general"**
+
+para ventas rápidas.
+
+---
+
+# 10. Proveedores
+
+Crear CRUD de proveedores.
+
+Datos:
+
+* Empresa.
+* Nombre de contacto.
+* Teléfono.
+* Correo.
+* Dirección.
+* RFC.
+* Notas.
+* Estado.
+
+Mostrar historial de compras realizadas a cada proveedor.
+
+---
+
+# 11. Caja
+
+Crear módulo de control de caja.
+
+Permitir:
+
+* Apertura de caja.
+* Ingresos.
+* Egresos.
+* Ventas.
+* Retiros.
+* Corte de caja.
+* Cierre de caja.
+
+Registrar:
+
+* Usuario.
+* Fecha/hora.
+* Concepto.
+* Tipo de movimiento.
+* Importe.
+* Saldo anterior.
+* Saldo posterior.
+
+El sistema debe calcular:
+
+**Saldo inicial + ingresos - egresos = saldo esperado**
+
+Al realizar el corte mostrar:
+
+* Efectivo esperado.
+* Efectivo contado.
+* Diferencia.
+* Ventas en efectivo.
+* Ventas con tarjeta.
+* Ventas por transferencia.
+* Total de ventas.
+
+---
+
+# 12. Gastos
+
+Crear módulo para registrar gastos.
+
+Categorías:
+
+* Renta.
+* Luz.
+* Agua.
+* Internet.
+* Transporte.
+* Sueldos.
+* Mantenimiento.
+* Compras menores.
+* Otros.
+
+Cada gasto debe registrar:
+
+* Fecha.
+* Categoría.
+* Descripción.
+* Importe.
+* Método de pago.
+* Usuario.
+
+Los gastos deben afectar los reportes financieros y el control de caja cuando correspondan.
+
+---
+
+# 13. Usuarios y permisos
+
+Crear sistema de autenticación.
+
+Roles:
+
+### Administrador
+
+Acceso completo.
+
+### Encargado
+
+Puede administrar:
+
+* Ventas.
+* Compras.
+* Inventario.
+* Clientes.
+* Proveedores.
+* Caja.
+
+### Cajero
+
+Puede:
+
+* Realizar ventas.
+* Consultar productos.
+* Consultar clientes.
+* Abrir/cerrar caja según permisos.
+
+Implementar permisos mediante roles.
+
+Nunca almacenar contraseñas en texto plano.
+
+---
+
+# 14. Reportes
+
+Crear módulo de reportes con filtros por:
+
+* Fecha inicial.
+* Fecha final.
+* Producto.
+* Categoría.
+* Usuario.
+* Cliente.
+* Proveedor.
+
+Reportes:
+
+### Ventas
+
+* Ventas diarias.
+* Ventas semanales.
+* Ventas mensuales.
+* Ventas por usuario.
+* Ventas por método de pago.
+* Productos más vendidos.
+
+### Compras
+
+* Compras por periodo.
+* Compras por proveedor.
+* Productos comprados.
+
+### Inventario
+
+* Existencias actuales.
+* Productos con stock bajo.
+* Productos agotados.
+* Movimientos de inventario.
+* Valorización del inventario.
+
+### Finanzas
+
+* Ingresos.
+* Gastos.
+* Utilidad bruta estimada.
+* Flujo de caja.
+
+Permitir exportar reportes a:
+
+* PDF.
+* Excel/CSV.
+
+---
+
+# 15. Base de datos MySQL
+
+Diseña una base de datos normalizada llamada:
+
+`cremeria_db`
+
+Crear las tablas necesarias, incluyendo como mínimo:
+
+* usuarios
+* roles
+* permisos
+* categorias
+* marcas
+* productos
+* unidades_medida
+* proveedores
+* clientes
+* compras
+* detalle_compras
+* ventas
+* detalle_ventas
+* movimientos_inventario
+* cajas
+* movimientos_caja
+* gastos
+* categorias_gastos
+
+Utilizar:
+
+* Primary Keys.
+* Foreign Keys.
+* Índices.
+* UNIQUE donde sea necesario.
+* `created_at`.
+* `updated_at`.
+
+Utilizar `DECIMAL` para valores monetarios, nunca FLOAT.
+
+Define correctamente las relaciones entre tablas.
+
+Genera también un archivo:
+
+`database.sql`
+
+con:
+
+1. Creación de la base de datos.
+2. Creación de todas las tablas.
+3. Relaciones.
+4. Índices.
+5. Datos iniciales.
+6. Usuario administrador inicial.
+7. Categorías iniciales.
+8. Unidades de medida iniciales.
+
+---
+
+# 16. Arquitectura del proyecto
+
+Utiliza una estructura organizada similar a:
+
+```text
+/cremeria
+│
+├── /config
+│   └── database.php
+│
+├── /controllers
+│   ├── AuthController.php
+│   ├── ProductoController.php
+│   ├── VentaController.php
+│   ├── CompraController.php
+│   ├── InventarioController.php
+│   ├── ClienteController.php
+│   ├── ProveedorController.php
+│   ├── CajaController.php
+│   └── ReporteController.php
+│
+├── /models
+│   ├── Usuario.php
+│   ├── Producto.php
+│   ├── Venta.php
+│   ├── Compra.php
+│   ├── Cliente.php
+│   ├── Proveedor.php
+│   ├── Inventario.php
+│   └── Caja.php
+│
+├── /views
+│   ├── /auth
+│   ├── /dashboard
+│   ├── /productos
+│   ├── /ventas
+│   ├── /compras
+│   ├── /inventario
+│   ├── /clientes
+│   ├── /proveedores
+│   ├── /caja
+│   └── /reportes
+│
+├── /public
+│   ├── css
+│   ├── js
+│   ├── img
+│   └── index.php
+│
+├── /uploads
+│
+├── .htaccess
+├── database.sql
+└── README.md
+```
+
+Puedes mejorar esta estructura si existe una arquitectura más adecuada.
+
+---
+
+# 17. Seguridad
+
+Implementar obligatoriamente:
+
+* PDO.
+* Prepared Statements.
+* Validación de datos del servidor.
+* Sanitización de entradas.
+* Protección contra SQL Injection.
+* Protección XSS.
+* Protección CSRF.
+* Sesiones seguras.
+* Control de permisos.
+* Contraseñas con `password_hash()`.
+* Verificación mediante `password_verify()`.
+* Validación de archivos subidos.
+* Control de acceso a cada módulo.
+
+No confiar únicamente en las validaciones JavaScript.
+
+---
+
+# 18. Diseño visual
+
+Crear una interfaz:
+
+* Moderna.
+* Limpia.
+* Profesional.
+* Responsive.
+* Compatible con computadora, tablet y celular.
+
+Usar:
+
+* Sidebar lateral.
+* Barra superior.
+* Dashboard con tarjetas.
+* Tablas con paginación.
+* Modales para operaciones rápidas.
+* Formularios claros.
+* Alertas visuales.
+* Confirmaciones antes de eliminar.
+
+El diseño debe estar pensado específicamente para una cremería.
+
+Utilizar colores y elementos visuales relacionados con:
+
+* Productos lácteos.
+* Frescura.
+* Limpieza.
+* Comercio.
+
+No saturar la interfaz.
+
+---
+
+# 19. Código
+
+Genera código **funcional y ejecutable**, no pseudocódigo.
+
+Cada módulo debe incluir:
+
+* Modelo.
+* Controlador.
+* Vista.
+* SQL necesario.
+* JavaScript necesario.
+* Validaciones.
+
+Evita código duplicado.
+
+Utiliza funciones y clases reutilizables.
+
+Comenta únicamente las partes importantes.
+
+---
+
+# 20. Reglas de negocio importantes
+
+Implementar estas reglas:
+
+1. No permitir vender productos sin existencia suficiente.
+2. Registrar automáticamente cada movimiento de inventario.
+3. No permitir eliminar productos que tengan movimientos históricos; utilizar estado activo/inactivo.
+4. No permitir eliminar ventas o compras de forma física.
+5. Utilizar transacciones MySQL para operaciones críticas.
+6. Una venta debe actualizar inventario y caja dentro de una transacción.
+7. Una compra debe actualizar inventario dentro de una transacción.
+8. Registrar el usuario que realizó cada operación.
+9. Mantener historial de movimientos.
+10. Los precios deben utilizar `DECIMAL(10,2)`.
+11. Las cantidades por peso deben permitir valores decimales.
+12. Mostrar advertencias de stock bajo.
+13. Registrar fecha y hora de todas las operaciones.
+
+---
+
+# 21. Experiencia del Punto de Venta
+
+El POS debe ser especialmente rápido.
+
+Permitir:
+
+* Buscar producto escribiendo su nombre.
+* Buscar mediante SKU.
+* Buscar mediante código de barras.
+* Agregar productos con teclado.
+* Modificar cantidad rápidamente.
+* Vaciar carrito.
+* Cancelar venta.
+* Suspender venta.
+* Recuperar venta pendiente.
+
+El usuario debe poder completar una venta con el menor número posible de clics.
+
+---
+
+# 22. Instalación
+
+Crear un archivo `README.md` explicando paso a paso:
+
+1. Requisitos.
+2. Instalación de Apache.
+3. Instalación de PHP.
+4. Instalación de MySQL.
+5. Creación de la base de datos.
+6. Importación de `database.sql`.
+7. Configuración de conexión.
+8. Configuración de permisos de carpetas.
+9. Inicio de sesión.
+10. Usuario administrador inicial.
+
+---
+
+# 23. Entregables
+
+Genera el proyecto completo incluyendo:
+
+1. `database.sql`
+2. Backend PHP.
+3. Frontend HTML/CSS/JavaScript.
+4. Sistema de autenticación.
+5. Dashboard.
+6. CRUD de productos.
+7. CRUD de categorías.
+8. CRUD de clientes.
+9. CRUD de proveedores.
+10. Compras.
+11. Ventas/POS.
+12. Inventario.
+13. Caja.
+14. Gastos.
+15. Reportes.
+16. Roles y permisos.
+17. Ticket imprimible.
+18. README de instalación.
+
+## Importante
+
+No generes solamente una demostración visual.
+
+Quiero una **aplicación CRUD funcional conectada realmente a MySQL**, con operaciones reales de alta, baja lógica, modificación, consulta, ventas, compras, inventario y caja.
+
+Antes de generar el código:
+
+1. Diseña la arquitectura.
+2. Diseña el modelo entidad-relación.
+3. Define las tablas y relaciones.
+4. Explica brevemente las decisiones técnicas.
+5. Después genera el código por módulos.
+
+Si la respuesta es demasiado extensa, divide el desarrollo en fases, pero mantén la coherencia entre todos los archivos y módulos.
+
+El resultado final debe poder instalarse en un servidor Apache/PHP/MySQL y funcionar como un sistema real de administración para una cremería.
+
+**Consejo:** si vas a utilizar una IA de programación, este prompt funciona mejor si le pides que lo construya **por fases**: primero `database.sql`, después autenticación, productos/inventario, compras, POS, caja y finalmente reportes. Así reduces el riesgo de que genere código incompleto o archivos que no coincidan entre sí.
