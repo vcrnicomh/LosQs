@@ -1,4 +1,6 @@
 import rateLimit from "express-rate-limit";
+import { eq, sql } from "drizzle-orm";
+import { db, loginAttemptsTable } from "@workspace/db";
 import { logger } from "../lib/logger";
 
 /**
@@ -20,177 +22,183 @@ export const ipLoginRateLimit = rateLimit({
 });
 
 /**
- * Per-username failed-attempt tracker.
+ * Per-username failed-attempt tracker backed by PostgreSQL.
  *
- * ── ATOMICITY ───────────────────────────────────────────────────────────────
- * JavaScript is single-threaded. The caller MUST call `isLockedOut()` and
- * `reserveAttempt()` synchronously — NO `await` between them — so both run
- * in the same event-loop tick. This makes the check-and-increment atomic and
- * prevents concurrent requests from all slipping past a count of 4.
+ * Persisting state in the database means server restarts, deploys, and crashes
+ * no longer reset lockout windows — an attacker cannot clear a lockout by
+ * triggering a restart.
+ *
+ * ── CONCURRENCY SAFETY ──────────────────────────────────────────────────────
+ * Race-free design for concurrent first attempts (no existing row):
+ *
+ *   1. INSERT … ON CONFLICT DO NOTHING — ensures the row exists before we try
+ *      to lock it.  If two requests race here, exactly one insert wins; the
+ *      other becomes a no-op.  Both proceed to step 2 with a row present.
+ *
+ *   2. SELECT … FOR UPDATE — locks the (now-guaranteed-existent) row so that
+ *      the read-modify-write in step 3 is serialised.  If two transactions
+ *      race past step 1, the second blocks here until the first commits.
+ *
+ *   3. UPDATE — applies the window-expiry / increment / lockout logic on the
+ *      locked snapshot, then commits.
+ *
+ * This eliminates the "absent-row gap" that made SELECT FOR UPDATE unsafe on
+ * its own.  We use READ COMMITTED isolation (PostgreSQL default) rather than
+ * SERIALIZABLE, so no serialization-error retries are ever needed.
+ *
+ * ── TTL / CLEANUP ───────────────────────────────────────────────────────────
+ * Expired records (window_start older than WINDOW_MS) are pruned lazily on
+ * lookup and eagerly by a periodic sweep running every SWEEP_INTERVAL_MS.
  *
  * ── MEMORY SAFETY ───────────────────────────────────────────────────────────
  * Usernames are normalised and capped at USERNAME_MAX_LEN chars before use
- * as Map keys (guards against oversized payloads).
- *
- * The store uses TWO logical tiers:
- *
- *  1. `attempts`  — pre-lockout records (count < MAX_ATTEMPTS).
- *                   Bounded to PENDING_MAX_SIZE; oldest entries are evicted
- *                   when full so legitimate users are not permanently blocked.
- *
- *  2. `lockouts`  — entries that have reached MAX_ATTEMPTS and are actively
- *                   locked out.  These are NEVER evicted by capacity pressure;
- *                   they leave only through natural TTL expiry.  This prevents
- *                   an attacker from flooding `attempts` with fake usernames
- *                   to push a targeted account out of its lockout.
- *
- * A periodic sweep removes expired records from both tiers every
- * SWEEP_INTERVAL_MS.
+ * as DB keys (guards against oversized payloads).
  */
 
 export const MAX_ATTEMPTS = 5;
 const WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const USERNAME_MAX_LEN = 128;
-const PENDING_MAX_SIZE = 10_000; // cap on pre-lockout tracking entries
-const LOCKOUTS_MAX_SIZE = 50_000; // cap on active lockout entries
 const SWEEP_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 
-interface AttemptRecord {
-  count: number;
-  windowStart: number;
-}
-
-/** Pre-lockout attempt counts — eligible for eviction under capacity pressure. */
-const attempts = new Map<string, AttemptRecord>();
-
-/** Active lockouts — immune to capacity-based eviction, expire via TTL only. */
-const lockouts = new Map<string, number /* windowStart */>();
-
-/** Normalise a raw username into a safe, bounded Map key. */
+/** Normalise a raw username into a safe, bounded DB key. */
 export function normalizeKey(username: string): string {
   return username.toLowerCase().slice(0, USERNAME_MAX_LEN);
 }
 
-/** Remove all expired entries from both tiers. */
-function sweepExpired(): void {
-  const now = Date.now();
-  for (const [key, record] of attempts) {
-    if (now - record.windowStart > WINDOW_MS) attempts.delete(key);
-  }
-  for (const [key, windowStart] of lockouts) {
-    if (now - windowStart > WINDOW_MS) lockouts.delete(key);
-  }
-}
-
-/** Evict the oldest pre-lockout entry (never touches lockouts). */
-function evictOldestPending(): void {
-  let oldestKey: string | undefined;
-  let oldestTime = Infinity;
-  for (const [key, record] of attempts) {
-    if (record.windowStart < oldestTime) {
-      oldestTime = record.windowStart;
-      oldestKey = key;
-    }
-  }
-  if (oldestKey !== undefined) attempts.delete(oldestKey);
-}
-
 /**
- * Evict the oldest lockout entry — the one closest to natural expiry.
- * Called only when the lockouts map has hit its hard ceiling.
- */
-function evictOldestLockout(): void {
-  let oldestKey: string | undefined;
-  let oldestTime = Infinity;
-  for (const [key, windowStart] of lockouts) {
-    if (windowStart < oldestTime) {
-      oldestTime = windowStart;
-      oldestKey = key;
-    }
-  }
-  if (oldestKey !== undefined) lockouts.delete(oldestKey);
-}
-
-// Scheduled global sweep.
-const sweepTimer = setInterval(sweepExpired, SWEEP_INTERVAL_MS);
-if (sweepTimer.unref) sweepTimer.unref();
-
-/**
- * Returns true if the username is actively locked out.
- * Auto-expires stale records on lookup.
+ * Combined check-and-increment, executed atomically inside a transaction.
  *
- * IMPORTANT: call this and `reserveAttempt()` together, synchronously, before
- * any `await`, to guarantee atomicity.
+ * Returns:
+ *  - `wasAlreadyLocked = true`  → the account was locked BEFORE this call;
+ *                                  the caller should reject without decrementing
+ *                                  the remaining-attempts counter shown to the user.
+ *  - `wasAlreadyLocked = false` → not locked prior to this call;
+ *                                  `newCount` is the total failures so far
+ *                                  (including this one).
+ *
+ * If `newCount >= MAX_ATTEMPTS` the row is marked locked_out = true in the DB
+ * so subsequent requests are rejected even across server restarts.
  */
-export function isLockedOut(username: string): boolean {
+export async function checkAndIncrementAttempt(
+  username: string,
+  ip: string,
+): Promise<{ wasAlreadyLocked: boolean; newCount: number }> {
   const key = normalizeKey(username);
   const now = Date.now();
 
-  const windowStart = lockouts.get(key);
-  if (windowStart !== undefined) {
-    if (now - windowStart > WINDOW_MS) {
-      lockouts.delete(key);
-      return false;
+  // READ COMMITTED (PostgreSQL default) — no risk of serialization errors.
+  return db.transaction(async (tx) => {
+    // ── STEP 1: Guarantee the row exists before we try to lock it ────────────
+    //
+    // INSERT … ON CONFLICT DO NOTHING atomically creates a placeholder row
+    // (windowStart = 0 so it is always treated as expired/fresh on first read).
+    // Concurrent first-attempt requests both reach this point; exactly one
+    // insert succeeds and the other becomes a safe no-op.  Both then proceed
+    // to SELECT FOR UPDATE with a row present.
+    await tx
+      .insert(loginAttemptsTable)
+      .values({
+        username: key,
+        attemptCount: 0,
+        windowStart: 0, // sentinel — treated as expired by the logic below
+        lockedOut: false,
+        updatedAt: new Date(),
+      })
+      .onConflictDoNothing();
+
+    // ── STEP 2: Lock the (now-guaranteed-existent) row ───────────────────────
+    //
+    // FOR UPDATE serialises concurrent requests for the same username so the
+    // read-modify-write below is atomic.
+    const [row] = await tx
+      .select()
+      .from(loginAttemptsTable)
+      .where(eq(loginAttemptsTable.username, key))
+      .for("update");
+
+    // row is always present after step 1.
+    if (!row) {
+      // Should be unreachable, but guard defensively.
+      throw new Error(`login_attempts row missing after upsert for ${key}`);
     }
-    return true;
-  }
 
-  return false;
-}
+    // ── STEP 3: Apply window-expiry / locked / increment logic ───────────────
 
-/**
- * Atomically reserve an attempt slot for this username.
- *
- * Must be called SYNCHRONOUSLY after `isLockedOut()` — no `await` between
- * them — so both run in the same event-loop tick.
- *
- * When the attempt count reaches MAX_ATTEMPTS the entry is promoted from
- * `attempts` (evictable) to `lockouts` (TTL-only expiry).
- *
- * Returns the new total count for this window.  On a successful login the
- * caller should call `clearFailedAttempts()` to reset the counter.
- */
-export function reserveAttempt(username: string, ip: string): number {
-  const key = normalizeKey(username);
-  const now = Date.now();
+    // Window has expired (or placeholder row just inserted) → fresh start.
+    if (now - row.windowStart > WINDOW_MS) {
+      const newCount = 1;
+      const lockedOut = newCount >= MAX_ATTEMPTS;
+      await tx
+        .update(loginAttemptsTable)
+        .set({ attemptCount: newCount, windowStart: now, lockedOut, updatedAt: new Date() })
+        .where(eq(loginAttemptsTable.username, key));
 
-  let record = attempts.get(key);
-  if (!record || now - record.windowStart > WINDOW_MS) {
-    if (!record && attempts.size >= PENDING_MAX_SIZE) {
-      sweepExpired();
-      if (attempts.size >= PENDING_MAX_SIZE) evictOldestPending();
+      logger.warn(
+        { username: key, ip, attemptCount: newCount },
+        "Failed login attempt recorded",
+      );
+      return { wasAlreadyLocked: false, newCount };
     }
-    record = { count: 0, windowStart: now };
-  }
 
-  record.count += 1;
-
-  if (record.count >= MAX_ATTEMPTS) {
-    // Promote to the lockouts tier.  Enforce the hard ceiling first so the
-    // map stays bounded even under a distributed flood of distinct usernames.
-    // We evict the oldest lockout (closest to natural TTL expiry) rather than
-    // a random one, minimising security impact.
-    if (lockouts.size >= LOCKOUTS_MAX_SIZE) {
-      sweepExpired(); // reclaim naturally expired entries first
-      if (lockouts.size >= LOCKOUTS_MAX_SIZE) evictOldestLockout();
+    // Account is already locked — do not increment; just reject.
+    if (row.lockedOut) {
+      logger.warn(
+        { username: key, ip },
+        "Login attempt on locked-out account",
+      );
+      return { wasAlreadyLocked: true, newCount: row.attemptCount };
     }
-    lockouts.set(key, record.windowStart);
-    attempts.delete(key);
-  } else {
-    attempts.set(key, record);
-  }
 
-  logger.warn(
-    { username: key, ip, attemptCount: record.count },
-    "Failed login attempt recorded",
-  );
+    // Normal increment within the current window.
+    const newCount = row.attemptCount + 1;
+    const lockedOut = newCount >= MAX_ATTEMPTS;
 
-  return record.count;
+    await tx
+      .update(loginAttemptsTable)
+      .set({ attemptCount: newCount, lockedOut, updatedAt: new Date() })
+      .where(eq(loginAttemptsTable.username, key));
+
+    logger.warn(
+      { username: key, ip, attemptCount: newCount, lockedOut },
+      "Failed login attempt recorded",
+    );
+    return { wasAlreadyLocked: false, newCount };
+  });
 }
 
 /** Call on a successful login to clear the attempt counter. */
-export function clearFailedAttempts(username: string): void {
+export async function clearFailedAttempts(username: string): Promise<void> {
   const key = normalizeKey(username);
-  attempts.delete(key);
-  lockouts.delete(key);
+  await db
+    .delete(loginAttemptsTable)
+    .where(eq(loginAttemptsTable.username, key));
 }
+
+/**
+ * Periodic sweep: delete rows whose lockout window has expired.
+ *
+ * window_start is stored as epoch milliseconds (bigint).  We compare the
+ * cutoff in the same unit.
+ */
+async function sweepExpired(): Promise<void> {
+  const cutoff = Date.now() - WINDOW_MS;
+  try {
+    const result = await db
+      .delete(loginAttemptsTable)
+      .where(sql`${loginAttemptsTable.windowStart} < ${cutoff}`);
+    if ((result.rowCount ?? 0) > 0) {
+      logger.info(
+        { deleted: result.rowCount },
+        "Swept expired login-attempt records",
+      );
+    }
+  } catch (err) {
+    logger.error({ err }, "Failed to sweep expired login-attempt records");
+  }
+}
+
+// Scheduled global sweep — unref'd so it doesn't keep the process alive.
+const sweepTimer = setInterval(() => {
+  void sweepExpired();
+}, SWEEP_INTERVAL_MS);
+if (sweepTimer.unref) sweepTimer.unref();

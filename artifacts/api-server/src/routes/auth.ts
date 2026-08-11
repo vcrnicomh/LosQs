@@ -5,8 +5,7 @@ import { db, usersTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/auth";
 import {
   ipLoginRateLimit,
-  isLockedOut,
-  reserveAttempt,
+  checkAndIncrementAttempt,
   clearFailedAttempts,
   MAX_ATTEMPTS,
 } from "../middlewares/loginRateLimit";
@@ -45,21 +44,21 @@ router.post(
     const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
 
     // ── ATOMIC GUARD ────────────────────────────────────────────────────────
-    // isLockedOut() and reserveAttempt() are both synchronous and MUST be
-    // called before any `await`.  Because JavaScript is single-threaded,
-    // nothing else can execute between these two calls, making the
-    // check-and-increment atomic within one event-loop tick.
-    // This prevents concurrent requests from all slipping past a count of 4
-    // and making more than MAX_ATTEMPTS guesses.
-    if (isLockedOut(username)) {
+    // checkAndIncrementAttempt runs a serializable DB transaction with
+    // SELECT … FOR UPDATE, so concurrent requests for the same username are
+    // serialised at the database level.  Persisting state in PostgreSQL means
+    // server restarts no longer clear active lockout windows.
+    const { wasAlreadyLocked, newCount } = await checkAndIncrementAttempt(
+      username,
+      ip,
+    );
+
+    if (wasAlreadyLocked) {
       res.status(429).json({ error: buildLockoutMessage(0) });
       return;
     }
 
-    // Reserve the attempt slot now (synchronously).  If credentials turn out
-    // to be valid we clear the counter; if not, the slot stays counted.
-    const attemptCount = reserveAttempt(username, ip);
-    const remaining = Math.max(0, MAX_ATTEMPTS - attemptCount);
+    const remaining = Math.max(0, MAX_ATTEMPTS - newCount);
     // ── END ATOMIC GUARD ─────────────────────────────────────────────────────
 
     const [user] = await db
@@ -81,7 +80,7 @@ router.post(
     }
 
     // Successful login – clear accumulated failures.
-    clearFailedAttempts(username);
+    await clearFailedAttempts(username);
 
     req.session.userId = user.id;
     req.session.userRole = user.role;

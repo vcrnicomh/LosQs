@@ -9,3 +9,4 @@ export * from "./inventory";
 export * from "./caja";
 export * from "./expenses";
 export * from "./expenseCategories";
+export * from "./loginAttempts";
