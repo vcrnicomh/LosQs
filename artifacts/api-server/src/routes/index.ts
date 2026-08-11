@@ -13,6 +13,7 @@ import cajaRouter from "./caja";
 import expensesRouter from "./expenses";
 import usersRouter from "./users";
 import reportsRouter from "./reports";
+import shiftRouter from "./shift";
 
 const router = Router();
 
@@ -30,5 +31,6 @@ router.use(cajaRouter);
 router.use(expensesRouter);
 router.use(usersRouter);
 router.use(reportsRouter);
+router.use(shiftRouter);
 
 export default router;

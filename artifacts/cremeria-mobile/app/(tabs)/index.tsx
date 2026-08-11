@@ -286,7 +286,10 @@ function PaymentModal({
     },
     onSuccess: async () => {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await qc.invalidateQueries({ queryKey: ['products'] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['products'] }),
+        qc.invalidateQueries({ queryKey: ['shift-stats'] }),
+      ]);
       onSuccess();
     },
     onError: (e: Error) => {

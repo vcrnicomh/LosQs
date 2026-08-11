@@ -20,6 +20,10 @@ function NativeTabLayout() {
         <Icon sf={{ default: 'archivebox', selected: 'archivebox.fill' }} />
         <Label>Inventario</Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="resumen">
+        <Icon sf={{ default: 'chart.bar', selected: 'chart.bar.fill' }} />
+        <Label>Resumen</Label>
+      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }
@@ -88,6 +92,18 @@ function ClassicTabLayout() {
               <SymbolView name="archivebox" tintColor={color} size={24} />
             ) : (
               <Feather name="package" size={22} color={color} />
+            ),
+        }}
+      />
+      <Tabs.Screen
+        name="resumen"
+        options={{
+          title: 'Resumen',
+          tabBarIcon: ({ color }) =>
+            isIOS ? (
+              <SymbolView name="chart.bar" tintColor={color} size={24} />
+            ) : (
+              <Feather name="bar-chart-2" size={22} color={color} />
             ),
         }}
       />
