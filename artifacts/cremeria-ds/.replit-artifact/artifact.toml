@@ -1,0 +1,19 @@
+kind = "design-system"
+previewPath = "/cremeria-ds/"
+title = "Cremería Design System"
+description = "Visual language for the Sistema de Control para Cremería — warm cream backgrounds, dairy teal primary, sage green secondary, golden accent, and shadcn/ui components."
+version = "1.0.0"
+id = "artifacts/cremeria-ds"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/cremeria-ds/" ]
+localPort = 26164
+
+[services.development]
+run = "pnpm --filter @workspace/cremeria-ds run dev"
+
+[services.env]
+PORT = "26164"
+BASE_PATH = "/cremeria-ds/"
