@@ -11,6 +11,10 @@ const PgSession = ConnectPgSimple(session);
 
 const app: Express = express();
 
+// Trust the first proxy hop (Replit's reverse proxy) so req.ip reflects the
+// real client address rather than the proxy's internal IP.
+app.set("trust proxy", 1);
+
 app.use(
   pinoHttp({
     logger,
