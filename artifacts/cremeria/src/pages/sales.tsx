@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { useGetSales } from '@workspace/api-client-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardHeader, CardTitle } from '@workspace/cremeria-ds/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@workspace/cremeria-ds/components/ui/table';
+import { Input } from '@workspace/cremeria-ds/components/ui/input';
 import { formatCurrency, formatDate } from '@/lib/format';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@workspace/cremeria-ds/components/ui/badge';
 import { Search, FileText } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@workspace/cremeria-ds/components/ui/button';
 
 export default function Sales() {
   const [search, setSearch] = useState('');

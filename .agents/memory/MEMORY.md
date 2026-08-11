@@ -1,1 +1,2 @@
 - [Cremería API auth](cremeria-api-auth.md) — API uses session cookies, not bearer tokens; mobile app uses `credentials: 'include'` with React Native's native cookie jar.
+- [Cremería DS migration](cremeria-ds-migration.md) — sed bulk-rewrite must cover both quote styles; connect-pg-simple table.sql ENOENT workaround documented.

@@ -8,10 +8,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
 import { Store, Loader2 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@workspace/cremeria-ds/components/ui/button';
+import { Input } from '@workspace/cremeria-ds/components/ui/input';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@workspace/cremeria-ds/components/ui/form';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@workspace/cremeria-ds/components/ui/card';
 
 const loginSchema = z.object({
   username: z.string().min(1, 'El usuario es requerido'),

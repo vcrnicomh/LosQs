@@ -3,13 +3,13 @@ import { useGetProducts, useDeleteProduct, getGetProductsQueryKey } from '@works
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
 import { Plus, Search, Edit, Trash2 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@workspace/cremeria-ds/components/ui/card';
+import { Input } from '@workspace/cremeria-ds/components/ui/input';
+import { Button } from '@workspace/cremeria-ds/components/ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@workspace/cremeria-ds/components/ui/table';
+import { Badge } from '@workspace/cremeria-ds/components/ui/badge';
 import { formatCurrency } from '@/lib/format';
-import { useToast } from '@/hooks/use-toast';
+import { useToast } from '@workspace/cremeria-ds/hooks/use-toast';
 
 export default function Products() {
   const [search, setSearch] = useState('');

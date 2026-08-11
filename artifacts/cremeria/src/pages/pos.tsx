@@ -1,13 +1,13 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useGetProducts, useCreateSale, getGetProductsQueryKey, SaleInputPaymentMethod, Product } from '@workspace/api-client-react';
-import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@workspace/cremeria-ds/components/ui/card';
+import { Input } from '@workspace/cremeria-ds/components/ui/input';
+import { Button } from '@workspace/cremeria-ds/components/ui/button';
 import { Search, ShoppingCart, Trash2, Plus, Minus, CreditCard, Banknote, Landmark, PackageOpen, Printer, MessageCircle, Mail } from 'lucide-react';
 import { formatCurrency } from '@/lib/format';
-import { useToast } from '@/hooks/use-toast';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
+import { useToast } from '@workspace/cremeria-ds/hooks/use-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@workspace/cremeria-ds/components/ui/dialog';
+import { Label } from '@workspace/cremeria-ds/components/ui/label';
 
 type CartItem = Product & {
   cartQuantity: number;

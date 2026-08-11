@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
 import { useGetExpenses, useCreateExpense, useDeleteExpense, useGetExpenseCategories, getGetExpensesQueryKey, ExpenseInputPaymentMethod } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Card, CardContent } from '@workspace/cremeria-ds/components/ui/card';
+import { Button } from '@workspace/cremeria-ds/components/ui/button';
+import { Input } from '@workspace/cremeria-ds/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@workspace/cremeria-ds/components/ui/table';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@workspace/cremeria-ds/components/ui/dialog';
+import { Label } from '@workspace/cremeria-ds/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@workspace/cremeria-ds/components/ui/select';
 import { Plus, Trash2, Calendar, FileText } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
+import { useToast } from '@workspace/cremeria-ds/hooks/use-toast';
 import { formatCurrency, formatDate } from '@/lib/format';
 
 export default function Expenses() {

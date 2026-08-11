@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
 import { useGetPurchases, useCreatePurchase, useGetSuppliers, useGetProducts, getGetPurchasesQueryKey } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Card, CardContent, CardHeader, CardTitle } from '@workspace/cremeria-ds/components/ui/card';
+import { Button } from '@workspace/cremeria-ds/components/ui/button';
+import { Input } from '@workspace/cremeria-ds/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@workspace/cremeria-ds/components/ui/table';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@workspace/cremeria-ds/components/ui/dialog';
+import { Label } from '@workspace/cremeria-ds/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@workspace/cremeria-ds/components/ui/select';
 import { Plus, Search, FileText } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/format';
-import { useToast } from '@/hooks/use-toast';
+import { useToast } from '@workspace/cremeria-ds/hooks/use-toast';
 
 export default function Purchases() {
   const [search, setSearch] = useState('');

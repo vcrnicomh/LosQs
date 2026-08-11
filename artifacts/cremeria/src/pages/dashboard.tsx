@@ -5,14 +5,14 @@ import {
   useGetDashboardTopProducts, 
   useGetDashboardLowStock 
 } from '@workspace/api-client-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@workspace/cremeria-ds/components/ui/card';
 import { formatCurrency } from '@/lib/format';
 import { DollarSign, PackageOpen, AlertTriangle, Users, TrendingUp, ShoppingBag, ArrowRight } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@workspace/cremeria-ds/components/ui/table';
+import { Badge } from '@workspace/cremeria-ds/components/ui/badge';
 import { Link } from 'wouter';
-import { Button } from '@/components/ui/button';
+import { Button } from '@workspace/cremeria-ds/components/ui/button';
 
 export default function Dashboard() {
   const { data: stats } = useGetDashboardStats();

@@ -11,12 +11,12 @@ import {
   getGetProductQueryKey,
   ProductInputUnit 
 } from '@workspace/api-client-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useToast } from '@/hooks/use-toast';
+import { Card, CardContent, CardHeader, CardTitle } from '@workspace/cremeria-ds/components/ui/card';
+import { Input } from '@workspace/cremeria-ds/components/ui/input';
+import { Button } from '@workspace/cremeria-ds/components/ui/button';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@workspace/cremeria-ds/components/ui/form';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@workspace/cremeria-ds/components/ui/select';
+import { useToast } from '@workspace/cremeria-ds/hooks/use-toast';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { Link } from 'wouter';
 

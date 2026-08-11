@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { useGetCustomers, useCreateCustomer, useUpdateCustomer, useDeleteCustomer, getGetCustomersQueryKey } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
+import { Card, CardContent } from '@workspace/cremeria-ds/components/ui/card';
+import { Button } from '@workspace/cremeria-ds/components/ui/button';
+import { Input } from '@workspace/cremeria-ds/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@workspace/cremeria-ds/components/ui/table';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@workspace/cremeria-ds/components/ui/dialog';
+import { Label } from '@workspace/cremeria-ds/components/ui/label';
 import { Edit, Plus, Trash2, Search } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
+import { useToast } from '@workspace/cremeria-ds/hooks/use-toast';
 import { formatCurrency } from '@/lib/format';
 
 export default function Customers() {

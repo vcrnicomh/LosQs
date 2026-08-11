@@ -1,7 +1,7 @@
 import React from 'react';
 import { useGetInventoryMovements } from '@workspace/api-client-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Card, CardContent, CardHeader, CardTitle } from '@workspace/cremeria-ds/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@workspace/cremeria-ds/components/ui/table';
 import { formatDate } from '@/lib/format';
 import { ArrowDownRight, ArrowUpRight, ArrowRightLeft } from 'lucide-react';
 

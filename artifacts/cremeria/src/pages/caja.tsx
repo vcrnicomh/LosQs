@@ -10,16 +10,16 @@ import {
   CajaMovementInputType
 } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@workspace/cremeria-ds/components/ui/card';
+import { Button } from '@workspace/cremeria-ds/components/ui/button';
+import { Input } from '@workspace/cremeria-ds/components/ui/input';
+import { Label } from '@workspace/cremeria-ds/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@workspace/cremeria-ds/components/ui/select';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@workspace/cremeria-ds/components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@workspace/cremeria-ds/components/ui/table';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { Wallet, ArrowUpRight, ArrowDownRight, RefreshCw, LogIn, LogOut } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
+import { useToast } from '@workspace/cremeria-ds/hooks/use-toast';
 
 export default function Caja() {
   const { data: session, isLoading: sessionLoading } = useGetCurrentCaja({ query: { retry: false, queryKey: getGetCurrentCajaQueryKey() } });

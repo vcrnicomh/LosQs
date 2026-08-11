@@ -20,8 +20,8 @@ import {
   Loader2,
   Menu,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { Button } from '@workspace/cremeria-ds/components/ui/button';
+import { cn } from '@workspace/cremeria-ds/lib/utils';
 
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
