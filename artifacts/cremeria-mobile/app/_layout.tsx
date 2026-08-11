@@ -27,7 +27,14 @@ SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { retry: 1, staleTime: 30_000 },
+    queries: {
+      retry: 1,
+      staleTime: 30_000,
+      // 'online' mode makes react-query respect onlineManager.
+      // NetworkContext calls onlineManager.setOnline(false) when the server is
+      // unreachable, which pauses all queries and stops retry floods.
+      networkMode: 'online',
+    },
   },
 });
 

@@ -16,6 +16,7 @@ import React, {
 } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { onlineManager } from '@tanstack/react-query';
 import { setNetworkHandlers } from '@/utils/api';
 
 interface NetworkContextType {
@@ -100,6 +101,8 @@ export function NetworkProvider({ children }: { children: React.ReactNode }) {
     if (!isOfflineRef.current) {
       isOfflineRef.current = true;
       setIsOffline(true);
+      // Pause all react-query queries/retries while the server is unreachable.
+      onlineManager.setOnline(false);
     }
   }, []);
 
@@ -107,12 +110,18 @@ export function NetworkProvider({ children }: { children: React.ReactNode }) {
     if (isOfflineRef.current) {
       isOfflineRef.current = false;
       setIsOffline(false);
+      // Resume queries now that the server is back.
+      onlineManager.setOnline(true);
     }
   }, []);
 
   useEffect(() => {
     setNetworkHandlers(handleNetworkError, handleNetworkRecovered);
-    return () => setNetworkHandlers(null, null);
+    return () => {
+      setNetworkHandlers(null, null);
+      // Restore online state so queries aren't stuck paused after unmount.
+      onlineManager.setOnline(true);
+    };
   }, [handleNetworkError, handleNetworkRecovered]);
 
   return (
