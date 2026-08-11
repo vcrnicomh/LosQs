@@ -40,6 +40,7 @@ import type {
   GetPurchasesParams,
   GetReportFinanceParams,
   GetReportPurchasesParams,
+  GetReportSalesDetailParams,
   GetReportSalesParams,
   GetSalesParams,
   HealthStatus,
@@ -56,6 +57,7 @@ import type {
   Sale,
   SaleInput,
   SalesChartPoint,
+  SalesDetailReport,
   SalesReport,
   Supplier,
   SupplierInput,
@@ -1080,7 +1082,7 @@ export const getGetProductsUrl = (params?: GetProductsParams,) => {
 }
 
 /**
- * @summary List products
+ * @summary List products. When `barcode` is provided, performs an exact barcode lookup and returns a single Product (404 if not found).
  */
 export const getProducts = async (params?: GetProductsParams, options?: Parameters<typeof customFetch>[1]): Promise<Product[]> => {
 
@@ -1127,7 +1129,7 @@ export type GetProductsQueryError = ErrorType<unknown>
 
 
 /**
- * @summary List products
+ * @summary List products. When `barcode` is provided, performs an exact barcode lookup and returns a single Product (404 if not found).
  */
 
 export function useGetProducts<TData = Awaited<ReturnType<typeof getProducts>>, TError = ErrorType<unknown>>(
@@ -4130,6 +4132,90 @@ export function useGetReportSales<TData = Awaited<ReturnType<typeof getReportSal
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetReportSalesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetReportSalesDetailUrl = (params: GetReportSalesDetailParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/reports/sales/detail?${stringifiedParams}` : `/api/reports/sales/detail`
+}
+
+/**
+ * @summary Detailed sales lines report (one row per sale item)
+ */
+export const getReportSalesDetail = async (params: GetReportSalesDetailParams, options?: Parameters<typeof customFetch>[1]): Promise<SalesDetailReport> => {
+
+  return customFetch<SalesDetailReport>(getGetReportSalesDetailUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetReportSalesDetailQueryKey = (params?: GetReportSalesDetailParams,) => {
+    return [
+    `/api/reports/sales/detail`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetReportSalesDetailQueryOptions = <TData = Awaited<ReturnType<typeof getReportSalesDetail>>, TError = ErrorType<unknown>>(params: GetReportSalesDetailParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReportSalesDetail>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReportSalesDetailQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReportSalesDetail>>> = ({ signal }) => getReportSalesDetail(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReportSalesDetail>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetReportSalesDetailQueryResult = NonNullable<Awaited<ReturnType<typeof getReportSalesDetail>>>
+export type GetReportSalesDetailQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Detailed sales lines report (one row per sale item)
+ */
+
+export function useGetReportSalesDetail<TData = Awaited<ReturnType<typeof getReportSalesDetail>>, TError = ErrorType<unknown>>(
+ params: GetReportSalesDetailParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getReportSalesDetail>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetReportSalesDetailQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

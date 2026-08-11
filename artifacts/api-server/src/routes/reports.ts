@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { sql, and, gte, lte, eq } from "drizzle-orm";
-import { db, salesTable, purchasesTable, productsTable, expensesTable, saleItemsTable } from "@workspace/db";
-import { requireAuth } from "../middlewares/auth";
+import { db, salesTable, purchasesTable, productsTable, expensesTable, saleItemsTable, customersTable } from "@workspace/db";
+import { requireAuth, requireRole } from "../middlewares/auth";
 
 const router = Router();
 
@@ -41,6 +41,53 @@ router.get("/reports/sales", requireAuth, async (req, res): Promise<void> => {
     totalTax: parseFloat(totals?.totalTax ?? "0"),
     totalDiscount: parseFloat(totals?.totalDiscount ?? "0"),
     groupedData,
+  });
+});
+
+router.get("/reports/sales/detail", requireAuth, requireRole("admin", "encargado"), async (req, res): Promise<void> => {
+  const { from, to } = req.query as Record<string, string>;
+  if (!from || !to) { res.status(400).json({ error: "from y to requeridos" }); return; }
+
+  const conditions = [gte(salesTable.date, from), lte(salesTable.date, to)];
+
+  const rows = await db
+    .select({
+      saleId: salesTable.id,
+      date: salesTable.date,
+      customerName: customersTable.name,
+      paymentMethod: salesTable.paymentMethod,
+      saleTotal: salesTable.total,
+      productName: productsTable.name,
+      unit: productsTable.unit,
+      quantity: saleItemsTable.quantity,
+      unitPrice: saleItemsTable.unitPrice,
+      discount: saleItemsTable.discount,
+      tax: saleItemsTable.tax,
+      subtotal: saleItemsTable.subtotal,
+    })
+    .from(salesTable)
+    .innerJoin(saleItemsTable, eq(saleItemsTable.saleId, salesTable.id))
+    .leftJoin(customersTable, eq(salesTable.customerId, customersTable.id))
+    .leftJoin(productsTable, eq(saleItemsTable.productId, productsTable.id))
+    .where(and(...conditions))
+    .orderBy(salesTable.date, salesTable.id);
+
+  res.json({
+    totalRows: rows.length,
+    rows: rows.map((r) => ({
+      saleId: r.saleId,
+      date: r.date,
+      customerName: r.customerName ?? null,
+      paymentMethod: r.paymentMethod,
+      saleTotal: parseFloat(r.saleTotal),
+      productName: r.productName ?? null,
+      unit: r.unit ?? null,
+      quantity: parseFloat(r.quantity),
+      unitPrice: parseFloat(r.unitPrice),
+      discount: parseFloat(r.discount),
+      tax: parseFloat(r.tax),
+      subtotal: parseFloat(r.subtotal),
+    })),
   });
 });
 

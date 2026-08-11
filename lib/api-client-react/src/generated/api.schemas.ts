@@ -597,7 +597,34 @@ export interface FinanceReport {
   netProfit: number;
 }
 
+export interface SalesDetailRow {
+  saleId: number;
+  date: string;
+  /** @nullable */
+  customerName?: string | null;
+  paymentMethod: string;
+  saleTotal: number;
+  /** @nullable */
+  productName?: string | null;
+  /** @nullable */
+  unit?: string | null;
+  quantity: number;
+  unitPrice: number;
+  discount: number;
+  tax: number;
+  subtotal: number;
+}
+
+export interface SalesDetailReport {
+  totalRows: number;
+  rows: SalesDetailRow[];
+}
+
 export type GetProductsParams = {
+/**
+ * Exact barcode lookup (EAN-13, UPC-A, etc.). Mutually exclusive with search/categoryId/active — returns a single Product or 404.
+ */
+barcode?: string;
 search?: string;
 /**
  * @nullable
@@ -689,6 +716,11 @@ export const GetReportSalesGroupBy = {
   user: 'user',
   paymentMethod: 'paymentMethod',
 } as const;
+
+export type GetReportSalesDetailParams = {
+from: string;
+to: string;
+};
 
 export type GetReportPurchasesParams = {
 from: string;

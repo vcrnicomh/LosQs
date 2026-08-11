@@ -200,9 +200,10 @@ export const DeleteCategoryResponse = zod.void()
 
 
 /**
- * @summary List products
+ * @summary List products. When `barcode` is provided, performs an exact barcode lookup and returns a single Product (404 if not found).
  */
 export const GetProductsQueryParams = zod.object({
+  "barcode": zod.coerce.string().optional().describe('Exact barcode lookup (EAN-13, UPC-A, etc.). Mutually exclusive with search\/categoryId\/active — returns a single Product or 404.'),
   "search": zod.coerce.string().optional(),
   "categoryId": zod.coerce.number().int().nullish(),
   "active": zod.coerce.boolean().nullish()
@@ -1309,6 +1310,33 @@ export const GetReportSalesResponse = zod.object({
   "label": zod.string(),
   "count": zod.number(),
   "total": zod.number()
+}))
+})
+
+
+/**
+ * @summary Detailed sales lines report (one row per sale item)
+ */
+export const GetReportSalesDetailQueryParams = zod.object({
+  "from": zod.coerce.string(),
+  "to": zod.coerce.string()
+})
+
+export const GetReportSalesDetailResponse = zod.object({
+  "totalRows": zod.number(),
+  "rows": zod.array(zod.object({
+  "saleId": zod.number(),
+  "date": zod.string(),
+  "customerName": zod.string().nullish(),
+  "paymentMethod": zod.string(),
+  "saleTotal": zod.number(),
+  "productName": zod.string().nullish(),
+  "unit": zod.string().nullish(),
+  "quantity": zod.number(),
+  "unitPrice": zod.number(),
+  "discount": zod.number(),
+  "tax": zod.number(),
+  "subtotal": zod.number()
 }))
 })
 

@@ -1050,6 +1050,30 @@ paths:
               schema:
                 $ref: "#/components/schemas/SalesReport"
 
+  /reports/sales/detail:
+    get:
+      operationId: getReportSalesDetail
+      tags: [reports]
+      summary: Detailed sales lines report (one row per sale item)
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesDetailReport"
+
   /reports/purchases:
     get:
       operationId: getReportPurchases
@@ -1854,6 +1878,46 @@ components:
           type: number
         netProfit:
           type: number
+
+    SalesDetailRow:
+      type: object
+      required: [saleId, date, paymentMethod, saleTotal, quantity, unitPrice, discount, tax, subtotal]
+      properties:
+        saleId:
+          type: number
+        date:
+          type: string
+        customerName:
+          type: ["string", "null"]
+        paymentMethod:
+          type: string
+        saleTotal:
+          type: number
+        productName:
+          type: ["string", "null"]
+        unit:
+          type: ["string", "null"]
+        quantity:
+          type: number
+        unitPrice:
+          type: number
+        discount:
+          type: number
+        tax:
+          type: number
+        subtotal:
+          type: number
+
+    SalesDetailReport:
+      type: object
+      required: [totalRows, rows]
+      properties:
+        totalRows:
+          type: number
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesDetailRow"
 
     ReportGroupRow:
       type: object

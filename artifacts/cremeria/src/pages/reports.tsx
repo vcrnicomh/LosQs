@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { useGetReportSales, useGetReportFinance, useGetReportInventory } from '@workspace/api-client-react';
+import { useGetReportSales, useGetReportFinance, useGetReportInventory, useGetReportSalesDetail, getGetReportSalesDetailQueryKey } from '@workspace/api-client-react';
+import { useAuth } from '@/context/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
@@ -8,9 +9,12 @@ import { Button } from '@/components/ui/button';
 import { formatCurrency } from '@/lib/format';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { format, subDays } from 'date-fns';
-import { DollarSign, Package, TrendingUp, FileDown, FileText, Printer } from 'lucide-react';
+import { DollarSign, Package, TrendingUp, FileDown, FileText, Printer, List } from 'lucide-react';
 
 export default function Reports() {
+  const { user } = useAuth();
+  const canViewDetail = user?.role === 'admin' || user?.role === 'encargado';
+
   const [dateFrom, setDateFrom] = useState(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
   const [dateTo, setDateTo] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [activeTab, setActiveTab] = useState('sales');
@@ -27,6 +31,11 @@ export default function Reports() {
   });
 
   const { data: inventoryReport, isLoading: isLoadingInventory } = useGetReportInventory();
+
+  const { data: salesDetail, isLoading: isLoadingDetail } = useGetReportSalesDetail(
+    { from: dateFrom, to: dateTo },
+    { query: { enabled: canViewDetail, queryKey: getGetReportSalesDetailQueryKey({ from: dateFrom, to: dateTo }) } }
+  );
 
   // ── CSV helpers ──────────────────────────────────────────────────────────────
 
@@ -58,6 +67,30 @@ export default function Reports() {
       ['Descuentos', '', String(salesReport.totalDiscount)],
     ];
     downloadCSV(`ventas_${dateFrom}_${dateTo}.csv`, [header, ...rows, ...summary]);
+  };
+
+  const exportDetailCSV = () => {
+    if (!salesDetail) return;
+    const header = [
+      'ID Venta', 'Fecha', 'Cliente', 'Método de Pago',
+      'Producto', 'Unidad', 'Cantidad', 'Precio Unitario',
+      'Descuento (%)', 'IVA', 'Subtotal', 'Total Venta',
+    ];
+    const rows = (salesDetail.rows ?? []).map((r: any) => [
+      String(r.saleId),
+      r.date,
+      r.customerName ?? '',
+      r.paymentMethod,
+      r.productName ?? '',
+      r.unit ?? '',
+      String(r.quantity),
+      String(r.unitPrice),
+      String(r.discount),
+      String(r.tax),
+      String(r.subtotal),
+      String(r.saleTotal),
+    ]);
+    downloadCSV(`detalle_ventas_${dateFrom}_${dateTo}.csv`, [header, ...rows]);
   };
 
   const exportFinanceCSV = () => {
@@ -97,8 +130,16 @@ export default function Reports() {
 
   const csvHandler: Record<string, () => void> = {
     sales: exportSalesCSV,
+    ...(canViewDetail ? { detail: exportDetailCSV } : {}),
     finance: exportFinanceCSV,
     inventory: exportInventoryCSV,
+  };
+
+  const paymentMethodLabel: Record<string, string> = {
+    efectivo: 'Efectivo',
+    tarjeta: 'Tarjeta',
+    transferencia: 'Transferencia',
+    mixto: 'Mixto',
   };
 
   return (
@@ -140,6 +181,9 @@ export default function Reports() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="bg-muted p-1 no-print">
           <TabsTrigger value="sales" className="flex items-center"><DollarSign className="w-4 h-4 mr-2" /> Ventas</TabsTrigger>
+          {canViewDetail && (
+            <TabsTrigger value="detail" className="flex items-center"><List className="w-4 h-4 mr-2" /> Detalle de ventas</TabsTrigger>
+          )}
           <TabsTrigger value="finance" className="flex items-center"><TrendingUp className="w-4 h-4 mr-2" /> Finanzas</TabsTrigger>
           <TabsTrigger value="inventory" className="flex items-center"><Package className="w-4 h-4 mr-2" /> Inventario Valorizado</TabsTrigger>
         </TabsList>
@@ -212,6 +256,70 @@ export default function Reports() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* ── Sales detail tab (admin/encargado only) ── */}
+        {canViewDetail && <TabsContent value="detail" className="space-y-4">
+          <div className="hidden print:block print-header mb-4">
+            <h2 className="text-xl font-bold">Detalle de Ventas</h2>
+            <p className="text-sm text-gray-500">Período: {dateFrom} al {dateTo}</p>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-muted-foreground">
+              {isLoadingDetail
+                ? 'Cargando…'
+                : `${salesDetail?.totalRows ?? 0} líneas de venta en el período`}
+            </p>
+          </div>
+
+          <Card>
+            <CardContent className="p-0 overflow-x-auto">
+              {isLoadingDetail ? (
+                <div className="p-8 text-center text-muted-foreground text-sm">Cargando datos…</div>
+              ) : !salesDetail?.rows?.length ? (
+                <div className="p-8 text-center text-muted-foreground text-sm">Sin ventas en el período seleccionado.</div>
+              ) : (
+                <table className="w-full text-sm border-collapse">
+                  <thead>
+                    <tr className="border-b bg-muted/40">
+                      <th className="text-left py-2 px-3 font-medium whitespace-nowrap">ID</th>
+                      <th className="text-left py-2 px-3 font-medium whitespace-nowrap">Fecha</th>
+                      <th className="text-left py-2 px-3 font-medium whitespace-nowrap">Cliente</th>
+                      <th className="text-left py-2 px-3 font-medium whitespace-nowrap">Pago</th>
+                      <th className="text-left py-2 px-3 font-medium whitespace-nowrap">Producto</th>
+                      <th className="text-right py-2 px-3 font-medium whitespace-nowrap">Cant.</th>
+                      <th className="text-right py-2 px-3 font-medium whitespace-nowrap">Precio Unit.</th>
+                      <th className="text-right py-2 px-3 font-medium whitespace-nowrap">Desc. (%)</th>
+                      <th className="text-right py-2 px-3 font-medium whitespace-nowrap">IVA</th>
+                      <th className="text-right py-2 px-3 font-medium whitespace-nowrap">Subtotal</th>
+                      <th className="text-right py-2 px-3 font-medium whitespace-nowrap">Total Venta</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {salesDetail.rows.map((row: any, idx: number) => (
+                      <tr key={`${row.saleId}-${idx}`} className="border-b border-gray-100 hover:bg-muted/20">
+                        <td className="py-2 px-3 text-muted-foreground">{row.saleId}</td>
+                        <td className="py-2 px-3 whitespace-nowrap">{row.date}</td>
+                        <td className="py-2 px-3 whitespace-nowrap">{row.customerName || <span className="text-muted-foreground">—</span>}</td>
+                        <td className="py-2 px-3 whitespace-nowrap">{paymentMethodLabel[row.paymentMethod] ?? row.paymentMethod}</td>
+                        <td className="py-2 px-3">
+                          {row.productName || <span className="text-muted-foreground">—</span>}
+                          {row.unit && <span className="text-xs text-muted-foreground ml-1">({row.unit})</span>}
+                        </td>
+                        <td className="py-2 px-3 text-right">{row.quantity}</td>
+                        <td className="py-2 px-3 text-right">{formatCurrency(row.unitPrice)}</td>
+                        <td className="py-2 px-3 text-right">{row.discount}%</td>
+                        <td className="py-2 px-3 text-right">{formatCurrency(row.tax)}</td>
+                        <td className="py-2 px-3 text-right font-medium">{formatCurrency(row.subtotal)}</td>
+                        <td className="py-2 px-3 text-right font-semibold text-primary">{formatCurrency(row.saleTotal)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>}
 
         {/* ── Finance tab ── */}
         <TabsContent value="finance" className="space-y-4">

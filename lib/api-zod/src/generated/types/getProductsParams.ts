@@ -7,6 +7,10 @@
  */
 
 export type GetProductsParams = {
+/**
+ * Exact barcode lookup (EAN-13, UPC-A, etc.). Mutually exclusive with search/categoryId/active — returns a single Product or 404.
+ */
+barcode?: string;
 search?: string;
 /**
  * @nullable
