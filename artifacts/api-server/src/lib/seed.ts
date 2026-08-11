@@ -7,6 +7,26 @@ import { logger } from "./logger";
 
 export async function seedIfEmpty() {
   try {
+    // If ADMIN_PASSWORD is explicitly set, always sync it to the admin account.
+    // This lets operators recover access by setting the secret and redeploying.
+    if (process.env.ADMIN_PASSWORD) {
+      const hash = await bcrypt.hash(process.env.ADMIN_PASSWORD, 10);
+      await db
+        .insert(usersTable)
+        .values({
+          username: "admin",
+          passwordHash: hash,
+          name: "Administrador",
+          role: "admin",
+          active: true,
+        })
+        .onConflictDoUpdate({
+          target: usersTable.username,
+          set: { passwordHash: hash, active: true },
+        });
+      logger.info("Admin password synced from ADMIN_PASSWORD env var.");
+    }
+
     // Check if any users exist
     const [{ value: userCount }] = await db
       .select({ value: count() })
@@ -15,10 +35,8 @@ export async function seedIfEmpty() {
     if (Number(userCount) === 0) {
       logger.info("No users found — running first-time seed");
 
-      // Use the supplied password, or generate a cryptographically random one.
-      // Never fall back to a well-known default.
-      const adminPassword =
-        process.env.ADMIN_PASSWORD ?? crypto.randomBytes(16).toString("hex");
+      // Generate a random password if ADMIN_PASSWORD was not set above.
+      const adminPassword = crypto.randomBytes(16).toString("hex");
 
       const hash = await bcrypt.hash(adminPassword, 10);
       await db.insert(usersTable).values({
@@ -29,17 +47,12 @@ export async function seedIfEmpty() {
         active: true,
       });
 
-      if (!process.env.ADMIN_PASSWORD) {
-        // Only shown once at first boot when no ADMIN_PASSWORD env var is set.
-        // Set ADMIN_PASSWORD before deploying to avoid this log.
-        logger.warn(
-          { adminPassword },
-          "ADMIN_PASSWORD not set — generated a one-time admin password. " +
-            "Record it now; it will not be shown again."
-        );
-      } else {
-        logger.info("First-time seed complete — admin account created.");
-      }
+      // Only shown once at first boot. Set ADMIN_PASSWORD secret to avoid this.
+      logger.warn(
+        { adminPassword },
+        "ADMIN_PASSWORD not set — generated a one-time admin password. " +
+          "Record it now; it will not be shown again."
+      );
 
       // Product categories
       const categories = [
