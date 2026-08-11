@@ -22,8 +22,8 @@ import { Wallet, ArrowUpRight, ArrowDownRight, RefreshCw, LogIn, LogOut } from '
 import { useToast } from '@/hooks/use-toast';
 
 export default function Caja() {
-  const { data: session, isLoading: sessionLoading } = useGetCurrentCaja({ query: { retry: false } });
-  const { data: movements } = useGetCajaMovements({ query: { enabled: !!session } });
+  const { data: session, isLoading: sessionLoading } = useGetCurrentCaja({ query: { retry: false, queryKey: getGetCurrentCajaQueryKey() } });
+  const { data: movements } = useGetCajaMovements({ query: { enabled: !!session, queryKey: getGetCajaMovementsQueryKey() } });
   
   const openCaja = useOpenCaja();
   const closeCaja = useCloseCaja();

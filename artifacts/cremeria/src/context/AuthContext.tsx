@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect } from 'react';
-import { useGetMe, User } from '@workspace/api-client-react';
+import { useGetMe, getGetMeQueryKey, User } from '@workspace/api-client-react';
 import { useLocation } from 'wouter';
 
 type AuthContextType = {
@@ -11,7 +11,7 @@ const AuthContext = createContext<AuthContextType>({ user: undefined, isLoading:
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [location, setLocation] = useLocation();
-  const { data: user, isLoading, isError } = useGetMe({ query: { retry: false } });
+  const { data: user, isLoading, isError } = useGetMe({ query: { retry: false, queryKey: getGetMeQueryKey() } });
 
   useEffect(() => {
     if (isError && location !== '/login') {

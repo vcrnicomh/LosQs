@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
 import { usersTable, categoriesTable, expenseCategoriesTable, customersTable } from "@workspace/db";
@@ -14,8 +15,12 @@ export async function seedIfEmpty() {
     if (Number(userCount) === 0) {
       logger.info("No users found — running first-time seed");
 
-      // Admin user
-      const hash = await bcrypt.hash("admin123", 10);
+      // Use the supplied password, or generate a cryptographically random one.
+      // Never fall back to a well-known default.
+      const adminPassword =
+        process.env.ADMIN_PASSWORD ?? crypto.randomBytes(16).toString("hex");
+
+      const hash = await bcrypt.hash(adminPassword, 10);
       await db.insert(usersTable).values({
         username: "admin",
         passwordHash: hash,
@@ -23,6 +28,18 @@ export async function seedIfEmpty() {
         role: "admin",
         active: true,
       });
+
+      if (!process.env.ADMIN_PASSWORD) {
+        // Only shown once at first boot when no ADMIN_PASSWORD env var is set.
+        // Set ADMIN_PASSWORD before deploying to avoid this log.
+        logger.warn(
+          { adminPassword },
+          "ADMIN_PASSWORD not set — generated a one-time admin password. " +
+            "Record it now; it will not be shown again."
+        );
+      } else {
+        logger.info("First-time seed complete — admin account created.");
+      }
 
       // Product categories
       const categories = [
@@ -54,7 +71,7 @@ export async function seedIfEmpty() {
         .values({ name: "Público en general", active: true })
         .onConflictDoNothing();
 
-      logger.info("First-time seed complete — login: admin / admin123");
+      logger.info("First-time seed complete.");
     }
   } catch (err) {
     // Non-fatal: log and continue. The app can still run; an admin can be

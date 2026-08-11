@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { useGetProducts, useCreateSale, SaleInputPaymentMethod, Product } from '@workspace/api-client-react';
+import { useGetProducts, useCreateSale, getGetProductsQueryKey, SaleInputPaymentMethod, Product } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -42,7 +42,7 @@ export default function POS() {
 
   const { data: products, isLoading } = useGetProducts(
     { search: debouncedSearch },
-    { query: { enabled: debouncedSearch.length >= 2 || debouncedSearch === '' } }
+    { query: { enabled: debouncedSearch.length >= 2 || debouncedSearch === '', queryKey: getGetProductsQueryKey({ search: debouncedSearch }) } }
   );
 
   const createSale = useCreateSale();

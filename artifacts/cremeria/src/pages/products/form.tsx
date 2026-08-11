@@ -8,6 +8,7 @@ import {
   useCreateProduct, 
   useUpdateProduct, 
   useGetCategories,
+  getGetProductQueryKey,
   ProductInputUnit 
 } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -46,7 +47,7 @@ export default function ProductForm() {
   
   const { data: product, isLoading: isProductLoading } = useGetProduct(
     productId!, 
-    { query: { enabled: !!productId } }
+    { query: { enabled: !!productId, queryKey: getGetProductQueryKey(productId ?? 0) } }
   );
   const { data: categories } = useGetCategories();
   
