@@ -1,7 +1,7 @@
 /**
  * POS Screen — product search, cart management, and sale submission.
  */
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -15,7 +15,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/utils/api';
@@ -28,6 +29,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 interface Product {
   id: number;
   sku: string;
+  barcode?: string | null;
   name: string;
   categoryId: number;
   categoryName?: string | null;
@@ -416,6 +418,216 @@ function PaymentModal({
   );
 }
 
+// ── Barcode Scanner Modal ─────────────────────────────────────────────────────
+
+function BarcodeScannerModal({
+  visible,
+  onClose,
+  onProductFound,
+  colors,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onProductFound: (product: Product) => void;
+  colors: ReturnType<typeof useColors>;
+}) {
+  const insets = useSafeAreaInsets();
+  const [permission, requestPermission] = useCameraPermissions();
+  const [scanStatus, setScanStatus] = useState<'idle' | 'found' | 'not_found'>('idle');
+  const [scannedName, setScannedName] = useState('');
+  const cooldownRef = useRef(false);
+
+  const handleBarcodeScanned = useCallback(
+    async ({ data }: { data: string }) => {
+      if (cooldownRef.current) return;
+      cooldownRef.current = true;
+
+      try {
+        // Exact barcode lookup — the API returns 404 when no product has this
+        // barcode, so we never fall back to fuzzy name/SKU matches.
+        const params = new URLSearchParams({ barcode: data });
+        const product = await apiFetch<Product>(`/api/products?${params}`);
+
+        setScannedName(product.name);
+        setScanStatus('found');
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        onProductFound(product);
+        setTimeout(() => {
+          setScanStatus('idle');
+          cooldownRef.current = false;
+        }, 1500);
+      } catch {
+        // 404 (not found) or any network error → show not-found state
+        setScanStatus('not_found');
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        setTimeout(() => {
+          setScanStatus('idle');
+          cooldownRef.current = false;
+        }, 2000);
+      }
+    },
+    [onProductFound],
+  );
+
+  const handleClose = useCallback(() => {
+    setScanStatus('idle');
+    cooldownRef.current = false;
+    onClose();
+  }, [onClose]);
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="fullScreen"
+      onRequestClose={handleClose}
+    >
+      <View style={[scanStyles.container, { backgroundColor: '#000' }]}>
+        {/* Header */}
+        <View style={[scanStyles.header, { paddingTop: insets.top + 12 }]}>
+          <Text style={scanStyles.headerTitle}>Escanear código</Text>
+          <Pressable onPress={handleClose} hitSlop={12} style={scanStyles.closeBtn}>
+            <Ionicons name="close" size={26} color="#FFFFFF" />
+          </Pressable>
+        </View>
+
+        {/* Camera / permissions */}
+        {!permission ? (
+          <View style={scanStyles.centered}>
+            <ActivityIndicator color="#FFFFFF" />
+          </View>
+        ) : !permission.granted ? (
+          <View style={scanStyles.centered}>
+            <Ionicons name="camera-outline" size={56} color="rgba(255,255,255,0.4)" />
+            <Text style={scanStyles.permText}>Se necesita acceso a la cámara</Text>
+            <Pressable
+              onPress={requestPermission}
+              style={[scanStyles.permBtn, { backgroundColor: colors.primary }]}
+            >
+              <Text style={scanStyles.permBtnText}>Permitir acceso</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={{ flex: 1 }}>
+            <CameraView
+              style={{ flex: 1 }}
+              facing="back"
+              barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39'] }}
+              onBarcodeScanned={handleBarcodeScanned}
+            />
+
+            {/* Viewfinder overlay */}
+            <View style={scanStyles.overlay} pointerEvents="none">
+              <View style={scanStyles.viewfinder}>
+                {/* Corner marks */}
+                <View style={[scanStyles.corner, scanStyles.cornerTL]} />
+                <View style={[scanStyles.corner, scanStyles.cornerTR]} />
+                <View style={[scanStyles.corner, scanStyles.cornerBL]} />
+                <View style={[scanStyles.corner, scanStyles.cornerBR]} />
+              </View>
+              <Text style={scanStyles.hint}>
+                Apunta al código de barras del producto
+              </Text>
+            </View>
+
+            {/* Status toast */}
+            {scanStatus !== 'idle' && (
+              <View
+                style={[
+                  scanStyles.toast,
+                  {
+                    backgroundColor:
+                      scanStatus === 'found'
+                        ? 'rgba(34,197,94,0.95)'
+                        : 'rgba(239,68,68,0.95)',
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={scanStatus === 'found' ? 'checkmark-circle' : 'alert-circle'}
+                  size={22}
+                  color="#FFFFFF"
+                />
+                <Text style={scanStyles.toastText}>
+                  {scanStatus === 'found'
+                    ? `Agregado: ${scannedName}`
+                    : 'Código de barras no encontrado'}
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
+      </View>
+    </Modal>
+  );
+}
+
+const scanStyles = StyleSheet.create({
+  container: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    zIndex: 10,
+  },
+  headerTitle: { fontSize: 18, fontFamily: 'Inter_600SemiBold', color: '#FFFFFF' },
+  closeBtn: { padding: 4 },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 32 },
+  permText: { fontSize: 16, fontFamily: 'Inter_500Medium', color: '#FFFFFF', textAlign: 'center' },
+  permBtn: { paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 },
+  permBtnText: { fontSize: 15, fontFamily: 'Inter_600SemiBold', color: '#FFFFFF' },
+  overlay: {
+    position: 'absolute',
+    inset: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 24,
+  },
+  viewfinder: {
+    width: 260,
+    height: 160,
+    position: 'relative',
+  },
+  corner: {
+    position: 'absolute',
+    width: 28,
+    height: 28,
+    borderColor: '#FFFFFF',
+  },
+  cornerTL: { top: 0, left: 0, borderTopWidth: 3, borderLeftWidth: 3 },
+  cornerTR: { top: 0, right: 0, borderTopWidth: 3, borderRightWidth: 3 },
+  cornerBL: { bottom: 0, left: 0, borderBottomWidth: 3, borderLeftWidth: 3 },
+  cornerBR: { bottom: 0, right: 0, borderBottomWidth: 3, borderRightWidth: 3 },
+  hint: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    color: 'rgba(255,255,255,0.85)',
+    textAlign: 'center',
+    paddingHorizontal: 32,
+  },
+  toast: {
+    position: 'absolute',
+    bottom: 60,
+    left: 24,
+    right: 24,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  toastText: { flex: 1, fontSize: 14, fontFamily: 'Inter_500Medium', color: '#FFFFFF' },
+});
+
 // ── Main POS Screen ────────────────────────────────────────────────────────────
 
 export default function POSScreen() {
@@ -428,6 +640,7 @@ export default function POSScreen() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [showCart, setShowCart] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
+  const [showScanner, setShowScanner] = useState(false);
 
   const isWeb = Platform.OS === 'web';
   const topPad = isWeb ? 67 : insets.top;
@@ -534,24 +747,38 @@ export default function POSScreen() {
           </Pressable>
         </View>
 
-        {/* Search */}
-        <View style={[styles.searchBar, { backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: colors.radius }]}>
-          <Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.7)" />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Buscar producto..."
-            placeholderTextColor="rgba(255,255,255,0.6)"
-            value={search}
-            onChangeText={setSearch}
-            returnKeyType="search"
-            autoCorrect={false}
-            testID="search-input"
-          />
-          {search.length > 0 && (
-            <Pressable onPress={() => setSearch('')} hitSlop={8}>
-              <Ionicons name="close-circle" size={18} color="rgba(255,255,255,0.7)" />
-            </Pressable>
-          )}
+        {/* Search + Scan */}
+        <View style={styles.searchRow}>
+          <View style={[styles.searchBar, { backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: colors.radius, flex: 1 }]}>
+            <Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.7)" />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Buscar producto..."
+              placeholderTextColor="rgba(255,255,255,0.6)"
+              value={search}
+              onChangeText={setSearch}
+              returnKeyType="search"
+              autoCorrect={false}
+              testID="search-input"
+            />
+            {search.length > 0 && (
+              <Pressable onPress={() => setSearch('')} hitSlop={8}>
+                <Ionicons name="close-circle" size={18} color="rgba(255,255,255,0.7)" />
+              </Pressable>
+            )}
+          </View>
+          <Pressable
+            onPress={() => setShowScanner(true)}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.scanBtn,
+              { backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: colors.radius },
+              pressed && { opacity: 0.7 },
+            ]}
+            testID="scan-button"
+          >
+            <Ionicons name="barcode-outline" size={22} color="#FFFFFF" />
+          </Pressable>
         </View>
       </View>
 
@@ -662,6 +889,16 @@ export default function POSScreen() {
         onSuccess={handleSaleSuccess}
         colors={colors}
       />
+
+      {/* Barcode scanner */}
+      <BarcodeScannerModal
+        visible={showScanner}
+        onClose={() => setShowScanner(false)}
+        onProductFound={(product) => {
+          addToCart(product);
+        }}
+        colors={colors}
+      />
     </View>
   );
 }
@@ -677,8 +914,10 @@ const styles = StyleSheet.create({
   logoutBtn: { padding: 4 },
 
   // Search
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   searchBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 42 },
   searchInput: { flex: 1, fontSize: 15, fontFamily: 'Inter_400Regular', color: '#FFFFFF' },
+  scanBtn: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
 
   // Categories
   categoryBar: { maxHeight: 52, flexGrow: 0 },

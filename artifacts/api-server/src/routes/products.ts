@@ -6,7 +6,29 @@ import { requireAuth } from "../middlewares/auth";
 const router = Router();
 
 router.get("/products", requireAuth, async (req, res): Promise<void> => {
-  const { search, categoryId, active } = req.query as Record<string, string>;
+  const { search, barcode, categoryId, active } = req.query as Record<string, string>;
+
+  // Exact barcode lookup — used by the mobile POS scanner.
+  // Returns the single matching active product or 404; never falls back to fuzzy search.
+  if (barcode) {
+    const [row] = await db
+      .select({
+        id: productsTable.id, sku: productsTable.sku, barcode: productsTable.barcode,
+        name: productsTable.name, description: productsTable.description,
+        categoryId: productsTable.categoryId, categoryName: categoriesTable.name,
+        brand: productsTable.brand, unit: productsTable.unit,
+        purchasePrice: productsTable.purchasePrice, salePrice: productsTable.salePrice,
+        stock: productsTable.stock, minStock: productsTable.minStock, maxStock: productsTable.maxStock,
+        taxPct: productsTable.taxPct, imageUrl: productsTable.imageUrl,
+        active: productsTable.active, createdAt: productsTable.createdAt, updatedAt: productsTable.updatedAt,
+      })
+      .from(productsTable)
+      .leftJoin(categoriesTable, eq(productsTable.categoryId, categoriesTable.id))
+      .where(and(eq(productsTable.barcode, barcode), eq(productsTable.active, true)));
+    if (!row) { res.status(404).json({ error: "Código de barras no encontrado" }); return; }
+    res.json(formatProductJoined(row));
+    return;
+  }
 
   const conditions = [];
   if (search) {

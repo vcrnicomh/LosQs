@@ -234,8 +234,13 @@ paths:
     get:
       operationId: getProducts
       tags: [products]
-      summary: List products
+      summary: List products. When `barcode` is provided, performs an exact barcode lookup and returns a single Product (404 if not found).
       parameters:
+        - name: barcode
+          in: query
+          description: Exact barcode lookup (EAN-13, UPC-A, etc.). Mutually exclusive with search/categoryId/active — returns a single Product or 404.
+          schema:
+            type: string
         - name: search
           in: query
           schema:
