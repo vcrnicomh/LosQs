@@ -19,6 +19,186 @@ function makeResponse(status: number, body: unknown = {}): Response {
   } as any as Response;
 }
 
+describe('apiFetch — network-error interception', () => {
+  // ── Test N1: fetch() throwing signals offline ────────────────────────────────
+  it('calls onNetworkError when fetch throws (no connectivity)', async () => {
+    await jest.isolateModulesAsync(async () => {
+      const { apiFetch, setNetworkHandlers, setApiBaseUrl } =
+        jest.requireActual<ApiModule>('../api');
+
+      setApiBaseUrl('http://test');
+
+      const onError = jest.fn();
+      const onRecovered = jest.fn();
+      setNetworkHandlers(onError, onRecovered);
+
+      const fetchMock = jest
+        .spyOn(global, 'fetch')
+        .mockRejectedValue(new TypeError('Network request failed'));
+
+      await expect(apiFetch('/api/resource')).rejects.toThrow('Network request failed');
+
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(onRecovered).not.toHaveBeenCalled();
+      fetchMock.mockRestore();
+    });
+  });
+
+  // ── Test N2: 5xx response signals offline ────────────────────────────────────
+  it('calls onNetworkError when the server returns 5xx', async () => {
+    await jest.isolateModulesAsync(async () => {
+      const { apiFetch, setNetworkHandlers, setApiBaseUrl } =
+        jest.requireActual<ApiModule>('../api');
+
+      setApiBaseUrl('http://test');
+
+      const onError = jest.fn();
+      const onRecovered = jest.fn();
+      setNetworkHandlers(onError, onRecovered);
+
+      const fetchMock = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValue(makeResponse(503, { error: 'Service Unavailable' }));
+
+      await expect(apiFetch('/api/resource')).rejects.toThrow();
+
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(onRecovered).not.toHaveBeenCalled();
+      fetchMock.mockRestore();
+    });
+  });
+
+  // ── Test N3: a successful response clears the offline state ──────────────────
+  it('calls onNetworkRecovered when a request succeeds after an outage', async () => {
+    await jest.isolateModulesAsync(async () => {
+      const { apiFetch, setNetworkHandlers, setApiBaseUrl } =
+        jest.requireActual<ApiModule>('../api');
+
+      setApiBaseUrl('http://test');
+
+      const onError = jest.fn();
+      const onRecovered = jest.fn();
+      setNetworkHandlers(onError, onRecovered);
+
+      const fetchMock = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValue(makeResponse(200, { ok: true }));
+
+      await apiFetch('/api/resource');
+
+      expect(onRecovered).toHaveBeenCalledTimes(1);
+      expect(onError).not.toHaveBeenCalled();
+      fetchMock.mockRestore();
+    });
+  });
+
+  // ── Test N4: 4xx (not 5xx) does NOT signal offline ──────────────────────────
+  it('does not call onNetworkError for a 4xx client error', async () => {
+    await jest.isolateModulesAsync(async () => {
+      const { apiFetch, setNetworkHandlers, setApiBaseUrl } =
+        jest.requireActual<ApiModule>('../api');
+
+      setApiBaseUrl('http://test');
+
+      const onError = jest.fn();
+      const onRecovered = jest.fn();
+      setNetworkHandlers(onError, onRecovered);
+
+      const fetchMock = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValue(makeResponse(404, { error: 'Not found' }));
+
+      await expect(apiFetch('/api/resource')).rejects.toThrow();
+
+      // 404 means server is reachable — onNetworkRecovered fires, NOT onNetworkError
+      expect(onRecovered).toHaveBeenCalledTimes(1);
+      expect(onError).not.toHaveBeenCalled();
+      fetchMock.mockRestore();
+    });
+  });
+
+  // ── Test N5: post-reauth retry throwing also signals offline ─────────────────
+  it('calls onNetworkError when the post-401 retry fetch throws', async () => {
+    await jest.isolateModulesAsync(async () => {
+      const { apiFetch, setOn401Handler, setNetworkHandlers, setApiBaseUrl } =
+        jest.requireActual<ApiModule>('../api');
+
+      setApiBaseUrl('http://test');
+
+      const onError = jest.fn();
+      const onRecovered = jest.fn();
+      setNetworkHandlers(onError, onRecovered);
+      setOn401Handler(() => Promise.resolve());
+
+      const fetchMock = jest
+        .spyOn(global, 'fetch')
+        // Initial request → 401
+        .mockResolvedValueOnce(makeResponse(401))
+        // Retry fetch → throws (network dropped right after re-auth)
+        .mockRejectedValueOnce(new TypeError('Network request failed'));
+
+      await expect(apiFetch('/api/resource')).rejects.toThrow('Network request failed');
+
+      expect(onError).toHaveBeenCalledTimes(1);
+      fetchMock.mockRestore();
+    });
+  });
+
+  // ── Test N6: post-reauth retry returning 5xx also signals offline ────────────
+  it('calls onNetworkError when the post-401 retry returns 5xx', async () => {
+    await jest.isolateModulesAsync(async () => {
+      const { apiFetch, setOn401Handler, setNetworkHandlers, setApiBaseUrl } =
+        jest.requireActual<ApiModule>('../api');
+
+      setApiBaseUrl('http://test');
+
+      const onError = jest.fn();
+      const onRecovered = jest.fn();
+      setNetworkHandlers(onError, onRecovered);
+      setOn401Handler(() => Promise.resolve());
+
+      const fetchMock = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValueOnce(makeResponse(401))
+        .mockResolvedValueOnce(makeResponse(500, { error: 'Internal Server Error' }));
+
+      await expect(apiFetch('/api/resource')).rejects.toThrow();
+
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(onRecovered).not.toHaveBeenCalled();
+      fetchMock.mockRestore();
+    });
+  });
+
+  // ── Test N7: post-reauth retry succeeding clears offline state ───────────────
+  it('calls onNetworkRecovered when the post-401 retry succeeds', async () => {
+    await jest.isolateModulesAsync(async () => {
+      const { apiFetch, setOn401Handler, setNetworkHandlers, setApiBaseUrl } =
+        jest.requireActual<ApiModule>('../api');
+
+      setApiBaseUrl('http://test');
+
+      const onError = jest.fn();
+      const onRecovered = jest.fn();
+      setNetworkHandlers(onError, onRecovered);
+      setOn401Handler(() => Promise.resolve());
+
+      const fetchMock = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValueOnce(makeResponse(401))
+        .mockResolvedValueOnce(makeResponse(200, { value: 'ok' }));
+
+      const result = await apiFetch('/api/resource');
+
+      expect(result).toEqual({ value: 'ok' });
+      // onNetworkRecovered fires once: from the retry (initial 401 path skips it)
+      expect(onRecovered).toHaveBeenCalledTimes(1);
+      expect(onError).not.toHaveBeenCalled();
+      fetchMock.mockRestore();
+    });
+  });
+});
+
 describe('apiFetch — 401 re-auth flow', () => {
   // ── Test 1: a 401 response calls the registered on401 handler ───────────────
   it('calls the on401 handler when the server returns 401', async () => {

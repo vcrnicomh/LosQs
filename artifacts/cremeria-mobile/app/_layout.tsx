@@ -1,5 +1,6 @@
 import { setApiBaseUrl } from '@/utils/api';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { NetworkProvider } from '@/context/NetworkContext';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import {
   Inter_400Regular,
@@ -50,13 +51,15 @@ function AuthGate() {
 
 function RootLayoutNav() {
   return (
-    <AuthProvider>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="login" />
-        <Stack.Screen name="(tabs)" />
-      </Stack>
-      <AuthGate />
-    </AuthProvider>
+    <NetworkProvider>
+      <AuthProvider>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="login" />
+          <Stack.Screen name="(tabs)" />
+        </Stack>
+        <AuthGate />
+      </AuthProvider>
+    </NetworkProvider>
   );
 }
 

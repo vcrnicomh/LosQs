@@ -25,6 +25,26 @@ export function getApiBaseUrl(): string {
   return _baseUrl;
 }
 
+// ── Network-error interception ────────────────────────────────────────────────
+
+type NetworkErrorHandler = () => void;
+type NetworkRecoveredHandler = () => void;
+
+let _onNetworkError: NetworkErrorHandler | null = null;
+let _onNetworkRecovered: NetworkRecoveredHandler | null = null;
+
+/**
+ * Register callbacks that fire when a network error is detected or resolved.
+ * Called by NetworkContext on mount; passing null clears them (on unmount).
+ */
+export function setNetworkHandlers(
+  onError: NetworkErrorHandler | null,
+  onRecovered: NetworkRecoveredHandler | null,
+): void {
+  _onNetworkError = onError;
+  _onNetworkRecovered = onRecovered;
+}
+
 // ── 401 interception ──────────────────────────────────────────────────────────
 
 type ReAuthHandler = () => Promise<void>;
@@ -103,18 +123,54 @@ export async function apiFetch<T = unknown>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const response = await _doFetch(path, options);
+  let response: Response;
+  try {
+    response = await _doFetch(path, options);
+  } catch (networkErr) {
+    // fetch() threw — the device has no connectivity or the server is
+    // unreachable. Notify the NetworkContext so a banner can appear.
+    _onNetworkError?.();
+    throw networkErr;
+  }
+
+  // 5xx: server is reachable but broken — signal offline.
+  if (response.status >= 500) {
+    _onNetworkError?.();
+    throw await parseError(response);
+  }
 
   if (response.status === 401 && _on401) {
-    // Session expired — wait for the cashier to re-authenticate, then retry.
+    // Session expired — the server is reachable, but we don't signal
+    // "recovered" until the post-reauth retry succeeds; only then do we
+    // know the full request pipeline is healthy again.
     await waitForReAuth();
-    const retried = await _doFetch(path, options);
+
+    // Retry through the same network-error interception as the initial request.
+    let retried: Response;
+    try {
+      retried = await _doFetch(path, options);
+    } catch (networkErr) {
+      _onNetworkError?.();
+      throw networkErr;
+    }
+
+    if (retried.status >= 500) {
+      _onNetworkError?.();
+      throw await parseError(retried);
+    }
+
+    // Retry succeeded — network is healthy, clear any offline banner.
+    _onNetworkRecovered?.();
+
     if (!retried.ok) {
       throw await parseError(retried);
     }
     if (retried.status === 204) return null as T;
     return retried.json() as Promise<T>;
   }
+
+  // Any other response (2xx, 3xx, 4xx non-401): network is working fine.
+  _onNetworkRecovered?.();
 
   if (!response.ok) {
     throw await parseError(response);

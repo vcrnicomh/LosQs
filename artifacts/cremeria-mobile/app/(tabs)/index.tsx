@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
+import { useNetwork } from '@/context/NetworkContext';
 import { apiFetch } from '@/utils/api';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
@@ -252,6 +253,7 @@ function PaymentModal({
 }) {
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
+  const { isOffline } = useNetwork();
   const [method, setMethod] = useState<PaymentMethod>('efectivo');
   const [amountStr, setAmountStr] = useState('');
 
@@ -396,15 +398,21 @@ function PaymentModal({
         </ScrollView>
 
         <View style={[styles.cartFooter, { borderTopColor: colors.border, paddingHorizontal: 20 }]}>
+          {isOffline && (
+            <View style={[styles.offlineNotice, { backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderRadius: colors.radius }]}>
+              <Ionicons name="cloud-offline-outline" size={15} color="#B91C1C" />
+              <Text style={styles.offlineNoticeText}>Sin conexión — no se puede registrar la venta</Text>
+            </View>
+          )}
           <Pressable
             style={({ pressed }) => [
               styles.checkoutBtn,
-              { backgroundColor: colors.primary, borderRadius: colors.radius },
-              pressed && { opacity: 0.85 },
-              mutation.isPending && { opacity: 0.6 },
+              { backgroundColor: isOffline ? '#94A3B8' : colors.primary, borderRadius: colors.radius },
+              pressed && !isOffline && { opacity: 0.85 },
+              (mutation.isPending || isOffline) && { opacity: isOffline ? 1 : 0.6 },
             ]}
             onPress={() => mutation.mutate()}
-            disabled={mutation.isPending}
+            disabled={mutation.isPending || isOffline}
           >
             {mutation.isPending ? (
               <ActivityIndicator color="#FFFFFF" />
@@ -1068,6 +1076,18 @@ const styles = StyleSheet.create({
   changeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, marginTop: 4 },
   changeLabel: { fontSize: 14, fontFamily: 'Inter_500Medium' },
   changeAmount: { fontSize: 20, fontFamily: 'Inter_700Bold' },
+
+  // Offline notice in payment modal
+  offlineNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    marginHorizontal: 20,
+  },
+  offlineNoticeText: { flex: 1, fontSize: 12, fontFamily: 'Inter_500Medium', color: '#B91C1C' },
 
   // Misc
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12 },
