@@ -3,7 +3,7 @@ import { useGetProducts, useCreateSale, SaleInputPaymentMethod, Product } from '
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Search, ShoppingCart, Trash2, Plus, Minus, CreditCard, Banknote, Landmark, PackageOpen, Printer } from 'lucide-react';
+import { Search, ShoppingCart, Trash2, Plus, Minus, CreditCard, Banknote, Landmark, PackageOpen, Printer, MessageCircle, Mail } from 'lucide-react';
 import { formatCurrency } from '@/lib/format';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -33,6 +33,8 @@ export default function POS() {
   const [paymentMethod, setPaymentMethod] = useState<SaleInputPaymentMethod>('efectivo');
   const [amountReceived, setAmountReceived] = useState<string>('');
   const [completedSale, setCompletedSale] = useState<CompletedSale | null>(null);
+  const [emailInput, setEmailInput] = useState('');
+  const [showEmailInput, setShowEmailInput] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const amountInputRef = useRef<HTMLInputElement>(null);
@@ -256,7 +258,49 @@ body{font-family:'Courier New',Courier,monospace;font-size:11pt;color:#000;backg
 
   const handleCloseReceipt = () => {
     setCompletedSale(null);
+    setShowEmailInput(false);
+    setEmailInput('');
     searchInputRef.current?.focus();
+  };
+
+  const buildReceiptText = (sale: CompletedSale) => {
+    const fmt = (n: number) =>
+      new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(n);
+    const lines: string[] = [
+      '🧀 *Cremería* — Ticket de Venta',
+      `Ticket #${sale.id}`,
+      `Fecha: ${sale.date}`,
+      '─────────────────',
+      ...sale.items.map(
+        item => `• ${item.name}\n  ${item.cartQuantity} × ${fmt(item.salePrice)} = ${fmt(item.salePrice * item.cartQuantity)}`
+      ),
+      '─────────────────',
+      `Subtotal: ${fmt(sale.subtotal)}`,
+      `IVA: ${fmt(sale.tax)}`,
+      `*TOTAL: ${fmt(sale.total)}*`,
+      `Pago (${paymentMethodLabel[sale.paymentMethod]}): ${fmt(sale.amountPaid)}`,
+      ...(sale.change > 0 ? [`Cambio: ${fmt(sale.change)}`] : []),
+      '─────────────────',
+      '¡Gracias por su compra!',
+    ];
+    return lines.join('\n');
+  };
+
+  const handleWhatsApp = () => {
+    if (!completedSale) return;
+    const text = buildReceiptText(completedSale);
+    const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleSendEmail = () => {
+    if (!completedSale) return;
+    const subject = encodeURIComponent(`Tu ticket de compra #${completedSale.id} — Cremería`);
+    const body = encodeURIComponent(buildReceiptText(completedSale).replace(/\*/g, ''));
+    const to = emailInput.trim() ? encodeURIComponent(emailInput.trim()) : '';
+    window.open(`mailto:${to}?subject=${subject}&body=${body}`, '_self');
+    setShowEmailInput(false);
+    setEmailInput('');
   };
 
   const paymentMethodLabel: Record<SaleInputPaymentMethod, string> = {
@@ -575,13 +619,59 @@ body{font-family:'Courier New',Courier,monospace;font-size:11pt;color:#000;backg
                 </div>
               </div>
 
-              <DialogFooter className="flex gap-2 sm:gap-2">
-                <Button variant="outline" className="flex-1" onClick={handleCloseReceipt}>
+              {/* Email input row */}
+              {showEmailInput && (
+                <div className="flex gap-2 items-center">
+                  <input
+                    type="email"
+                    autoFocus
+                    placeholder="correo@ejemplo.com"
+                    value={emailInput}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') handleSendEmail(); if (e.key === 'Escape') setShowEmailInput(false); }}
+                    className="flex-1 h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  />
+                  <Button size="sm" onClick={handleSendEmail}>
+                    Enviar
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setShowEmailInput(false); setEmailInput(''); }}>
+                    ✕
+                  </Button>
+                </div>
+              )}
+
+              <DialogFooter className="flex-col gap-2 sm:flex-col">
+                <div className="flex gap-2 w-full">
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={handleWhatsApp}
+                    title="Enviar por WhatsApp"
+                  >
+                    <MessageCircle className="h-4 w-4 mr-2 text-green-600" />
+                    WhatsApp
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => { setShowEmailInput(prev => !prev); setEmailInput(''); }}
+                    title="Enviar por correo"
+                  >
+                    <Mail className="h-4 w-4 mr-2 text-blue-600" />
+                    Correo
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={handlePrint}
+                    title="Imprimir ticket"
+                  >
+                    <Printer className="h-4 w-4 mr-2" />
+                    Imprimir
+                  </Button>
+                </div>
+                <Button className="w-full" onClick={handleCloseReceipt}>
                   Nueva Venta
-                </Button>
-                <Button className="flex-1" onClick={handlePrint}>
-                  <Printer className="h-4 w-4 mr-2" />
-                  Imprimir Ticket
                 </Button>
               </DialogFooter>
             </>
