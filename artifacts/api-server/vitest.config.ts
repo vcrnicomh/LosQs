@@ -9,5 +9,7 @@ export default defineConfig({
     // Give each test plenty of time — DB round-trips + bcrypt under load.
     testTimeout: 30_000,
     hookTimeout: 30_000,
+    // Provision the DB schema once before any test file is loaded.
+    globalSetup: ["./src/test-setup.ts"],
   },
 });
